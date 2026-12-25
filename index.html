@@ -348,14 +348,25 @@ function preserveReference(items,active){
 // Client proposal: powered equipment on the upper/lower perimeter only. Existing layouts stay unchanged.
 const perimeterName='建議方案｜上下牆供電';
 const dualColdName='備選方案｜保留冷凍平台';
+const compareName='對照方案｜只減中央工作枱';
+const packedName='密集方案｜盡量保留設備';
+const compareLayout=[[3150,2690,1],[3825,2775,0],[4350,2740,2],[4275,1050,3],[1350,1125,3],[1725,600,0],[2700,2775,3],[4875,2850,0],[3395,0,3],[2025,2625,3],[1200,150,3],[2175,615,0],[1950,2025,2],[3880,2100,2],[3375,720,0],[1200,1590,3],[5600,2740,2],null,[2100,0,2]];
+const packedLayout=[[1830,0,0],[2100,2840,2],[2600,2740,2],[2480,0,0],[3000,2740,2],[1650,2890,2],[1200,2890,2],null,[4795,2655,2],[4190,2705,2],[3440,2865,2],[2880,0,0],null,null,null,[1200,650,3],[5600,2740,2],null,null];
+function additionalProposals(){return [
+ readPlan({name:compareName,pos:compareLayout}),
+ readPlan({name:packedName,pos:packedLayout})
+]}
+function offPerimeter(ps,gaps=baseGaps){
+ return ps.slice(0,15).filter((p,i)=>p&&!out(i,p)&&p[1]>gaps[i]+1&&H-p[1]-dims(i,p[2])[1]>gaps[i]+1).length;
+}
 const perimeterLayout=[[1200,2690,2],null,[3670,0,0],null,null,[2300,2890,2],[1850,2890,2],null,[3100,0,0],[3500,2705,2],[2750,2865,2],[1900,0,0],null,null,null,[1200,0,3],[5600,2740,2],null,[4175,2752,2]];
 const dualColdLayout=[[1200,2690,2],null,[1850,2740,2],null,null,null,null,null,[2250,2655,2],[2820,2705,2],[3425,2865,2],[4180,2635,2],[1900,0,0],null,null,[1200,0,3],[5600,2740,2],null,null];
 function proposalPlans(){return [
  readPlan({name:perimeterName,pos:perimeterLayout}),
  readPlan({name:dualColdName,pos:dualColdLayout})
 ]}
-let plans=[...proposalPlans(),make('方案 A','current'),makeReference()],idx=0,step=1,dimensions=true,magnetic=true;
-let proposalsAdded=false;
+let plans=[...proposalPlans(),...additionalProposals(),make('方案 A','current'),makeReference()],idx=0,step=1,dimensions=true,magnetic=true;
+let proposalsAdded=false,extraProposalsAdded=false;
 if(initial)plans=[readPlan({...initial,name:initial.name===referenceName?'原圖副本':initial.name}),make('方案 A','current'),makeReference()]
 try{
  let suffix=initial?.key||'main',raw=localStorage.getItem(KEY),old5=false,prior=false
@@ -366,6 +377,7 @@ try{
  let saved=JSON.parse(raw)
  if(saved&&saved.plans.length){
   proposalsAdded=saved.proposalsAdded===true;
+  extraProposalsAdded=saved.extraProposalsAdded===true;
   let prev=old5&&!initial?JSON.parse(localStorage.getItem('kitchen3a-straight-v4-main'))?.plans||[]:[]
   plans=saved.plans.map((t,i)=>old5?restoreParked(t,prev[i]?.name===t.name?prev[i]:prev.filter(q=>q.name===t.name).length===1?prev.find(q=>q.name===t.name):null):prior?freePlan(t):readPlan(t))
   idx=clamp(saved.idx,0,plans.length-1);step=prior&&saved.step===10?1:(saved.step||1);dimensions=saved.dimensions!==false;magnetic=saved.magnetic!==false
@@ -375,10 +387,14 @@ if(!initial&&!proposalsAdded){
  for(const t of proposalPlans())if(!plans.some(p=>p.name===t.name))plans.push(t);
  proposalsAdded=true;
 }
+if(!initial&&!extraProposalsAdded){
+ for(const t of additionalProposals())if(!plans.some(p=>p.name===t.name))plans.push(t);
+ extraProposalsAdded=true;
+}
 {let fixed=preserveReference(plans,idx);plans=fixed.items;idx=fixed.active}
 let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},zoom=1,pan={x:0,y:0},viewport,focus=false;
 drain=plan.drain.slice();
-function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic,proposalsAdded}))}catch{ok=false}
+function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic,proposalsAdded,extraProposalsAdded}))}catch{ok=false}
 $('saved').innerHTML=icon(ok?'cloud':'warn')+(ok?'已儲存於本機':'請匯出備份')}
 function commit(before,previousGaps=plan.gaps,previousDrain=drain){if(!same(before,pos)||!same(previousGaps,plan.gaps)||!same(previousDrain,drain)){undo.push({pos:before,gaps:previousGaps.slice(),drain:previousDrain.slice()});if(undo.length>100)undo.shift();redo=[];save()}render()}
 function mapPoint(i,p,u,v){let [x,y,r]=p,{w,h}=eq[i];return [[x+u,y+v],[x+h-v,y+u],[x+w-u,y+h-v],[x+v,y+w-u]][r]}
@@ -592,7 +608,9 @@ function panel(){
 }
 function status(){
  const n=Object.keys(problems).length;
- $('issues').innerHTML=icon(n?'warn':'check')+(n?n+' 組有衝突':'設備未見重疊');$('issues').className=n?'danger':''
+ const off=plan.name===compareName?offPerimeter(pos,plan.gaps):0;
+ $('issues').innerHTML=icon(n||off?'warn':'check')+(n?n+' 組有衝突':off?off+' 部電器未靠上下牆':'設備未見重疊');$('issues').className=n||off?'danger':'';
+ $('issues').title=off?'單減工作枱無法滿足上下牆單列供電；平面無重疊並不代表可施工。':'查看平面衝突';
 }
 function selection(){
  if(drainSelected){
@@ -612,7 +630,7 @@ function render(){
  paint();selection();panel();$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  $('planbtn').innerHTML=icon(plan.reference?'lock':'layers')+'<span>'+esc(plan.name)+'</span>'+icon('chev')
  $('hint').innerHTML=icon(plan.reference?'lock':'move')+(plan.reference?'原圖已鎖定 · 新增方案開始試擺':'拖出舖外暫放 · 拖返入舖試擺')
- $('flag').innerHTML=icon('lock')+(plan.reference?'原圖已鎖定 · 間牆、斜坡及渠位固定':plan.name===perimeterName?'四門雪櫃冷藏／冷凍待確認':plan.name===dualColdName?'四門雪櫃冷藏功能待確認':'間牆及斜坡已鎖定 · 去水槽可移動')
+ $('flag').innerHTML=icon('lock')+(plan.reference?'原圖已鎖定 · 間牆、斜坡及渠位固定':plan.name===perimeterName?'四門雪櫃冷藏／冷凍待確認':plan.name===dualColdName?'四門雪櫃冷藏功能待確認':plan.name===compareName?'電器最少需 7,895 mm，牆長最多 7,060 mm':plan.name===packedName?'四門雪櫃雙溫待確認 · 密集試擺':'間牆及斜坡已鎖定 · 去水槽可移動')
  $('clearances').disabled=!!plan.reference
  document.querySelectorAll('[data-act="reset"]').forEach(b=>b.disabled=!!plan.reference)
  $('dims').classList.toggle('on',dimensions);$('dims').setAttribute('aria-pressed',dimensions)
@@ -761,7 +779,7 @@ function switchPlan(n){idx=n;plan=plans[n];pos=plan.pos;drain=plan.drain.slice()
 function option(ac,ic,txt,desc='',cl=''){return button(ac,ic,'<span>'+esc(txt)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>','option '+cl,esc(txt))}
 function confirmation(title,txt,act){pop(title,'<p>'+esc(txt)+'</p><div class="actions">'+button('close','','取消')+button(act,'',title,'pri')+'</div>')}
 function planMenu(){
- pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===dualColdName?'四門櫃作冷藏條件試擺 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組有衝突',i===idx?'on':'')).join('')+
+ pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===dualColdName?'四門櫃作冷藏條件試擺 · ':t.name===compareName?'只減一張枱 · 上下牆最少欠 835 mm · ':t.name===packedName?'保留七部爐具 · 四門櫃雙溫待確認 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組有衝突',i===idx?'on':'')).join('')+
  '<hr>'+option('create','plus','新增方案','預設使用原圖 19 組設備位置')+option('duplicate','copy',plan.reference?'複製原圖':'複製目前方案')+(plan.reference?'':option('rename','edit','重新命名')+(plans.length>1?option('del','remove','刪除目前方案','','warn'):'')))
 }
 function newPlan(mode){
@@ -817,7 +835,7 @@ function adjustment(){
 }
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>固定底圖</h4><p>舖面向內退 1,200 mm，後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,300 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
-<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>上下牆供電建議</h4><p>「建議方案｜上下牆供電」將電器沿上下兩側牆放置，騰空中央。保留三部麵食機、四門雪櫃、四款煮食爐具、保溫枱、雙星盆枱及較細工作枱。四門雪櫃需確認能否兼顧冷藏及冷凍；否則可比較「備選方案｜保留冷凍平台」（假設四門雪櫃作冷藏，平台作冷凍，削減其他爐具及工作枱）。待擺清單設備未被刪除，可因應實際餐單再取捨。以上只供平面試擺，實際散熱、電路、操作及通道空間須現場覆核，並不代表已符合 WR1 或其他要求。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用原建議方案或空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
+<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>上下牆供電建議</h4><p>「建議方案｜上下牆供電」將電器沿上下兩側牆放置，騰空中央。保留三部麵食機、四門雪櫃、四款煮食爐具、保溫枱、雙星盆枱及較細工作枱。四門雪櫃需確認能否兼顧冷藏及冷凍；否則可比較「備選方案｜保留冷凍平台」（假設四門雪櫃作冷藏，平台作冷凍，削減其他爐具及工作枱）。待擺清單設備未被刪除，可因應實際餐單再取捨。以上只供平面試擺，實際散熱、電路、操作及通道空間須現場覆核，並不代表已符合 WR1 或其他要求。</p><h4>只減中央工作枱與密集試擺</h4><p>「對照方案｜只減中央工作枱」保留其餘 18 組設備；幾何試擺未見設備重疊，但部分電器必須放在中間或非上下牆位置，亦有操作面偏窄。上下牆可用總長最多為 2,880 + 4,180 = 7,060 mm（未扣售飯枱、實際散熱及操作預留）；原 15 部煮食、麵食及冷藏設備，即使每部用較短邊靠牆，所需總長仍至少 7,895 mm，相差 835 mm。因此只刪掉中央工作枱，無法令全部原電器沿上下兩牆單列擺放。呢個比較不代表所有其他佈局都不可行。</p><p>「密集方案｜盡量保留設備」保留 13 組：7 部爐具、3 部麵食機、四門雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。暫不擺兩張工作枱、一部重複湯粉爐及另外三部冷藏冷凍設備；四門雪櫃需確認可否兼顧冷藏與冷凍，售飯枱及前端操作位置較緊。所有設備實際操作、散熱、供電及通道空間仍需覆尺；原圖及設備尺寸未改。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用原建議方案或空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
 <h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（退入範圍、門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
 function exportMenu(){
@@ -887,7 +905,7 @@ function handle(a){
  case 'reset':confirmation('重設方案','回到這個方案的起始擺位。可用復原返回目前狀態。','reallyreset');break
  case 'reallyreset':{let before=pos,old=plan.gaps,oldDrain=drain.slice();pos=copy(plan.start);plan.gaps=plan.startGaps.slice();drain=plan.startDrain.slice();drainSelected=false;sel=-1;tab='all';modal.close();fit();commit(before,old,oldDrain);break}
  case 'equipment':side('all');$('side').classList.add('open');$('shade').hidden=false;break
- case 'issues':if(Object.keys(problems).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>兩道門開合範圍非常接近，須覆尺。只核對設備平面輪廓、間隔、去水槽及預留門位。通道、櫃門、散熱及安裝空間須現場確認。</p>'+button('pending','box','查看待擺設備','soft'));break
+ case 'issues':if(Object.keys(problems).length)side('bad');else if(plan.name===compareName&&offPerimeter(pos,plan.gaps))pop('只減工作枱：供電位置仍有問題','<p>目前 <strong>'+offPerimeter(pos,plan.gaps)+' 部電器</strong>未靠上下兩牆。即使目前設備平面未見重疊，中央設備仍須另研究供電及操作空間。</p><p>上牆最多 2,880 mm，下牆最多 4,180 mm，合計 7,060 mm。原有 15 部煮食、麵食及冷藏設備即使用較短邊靠牆，最少亦需要 7,895 mm，相差 835 mm（尚未扣除實際設備及操作預留）。</p><p>所以只減一張中央工作枱，不能滿足原有設備全部沿上下牆單列擺放。呢個係平面及供電安排比較，唔係 WR1 驗證。</p>');else pop('平面檢查','<p>舖內設備未見平面重疊。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>兩道門開合範圍非常接近，須覆尺。只核對設備平面輪廓、間隔、去水槽及預留門位。通道、櫃門、散熱及安裝空間須現場確認。</p>'+button('pending','box','查看待擺設備','soft'));break
  case 'pending':modal.close();side('off');break
  case 'hide':hideSide();break
  case 'help':showHelp();break
