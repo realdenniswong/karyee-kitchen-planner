@@ -365,7 +365,8 @@ function preserveReference(items,active){
  if(!found)result.push(fixed)
  return {items:result,active:clamp(next,0,result.length-1)}
 }
-// Three customer proposals; no working tables inside any of them.
+const sketchName='手繪方案｜景隆街 5 號';
+const sketchLayout=[[680,0,0],[1090,2840,2],[1590,2740,2],[1990,2940,2],[2390,2740,2],[2830,2890,2],[3280,2890,2],[3730,2890,2],null,[3645,1025,1],[3500,1785,0],null,[1800,0,0],null,[3680,0,3],[880,990,3],[4180,2740,2],null,null];
 const perimeterName='建議方案｜上下牆供電';
 const dualColdName='備選方案｜保留冷凍平台';
 const oldCompareName='對照方案｜只減中央工作枱';
@@ -395,7 +396,8 @@ const dualColdLayout=[[1200,2690,2],null,[1850,2740,2],null,null,null,null,null,
 function proposalPlans(){return [
  readPlan({name:perimeterName,pos:parkOmitted(perimeterLayout)}),
  readPlan({name:compareName,pos:parkOmitted(compareLayout),drain:islandDrain}),
- readPlan({name:packedName,pos:parkOmitted(packedLayout),drain:islandDrain})
+ readPlan({name:packedName,pos:parkOmitted(packedLayout),drain:islandDrain}),
+ readPlan({name:sketchName,pos:parkOmitted(sketchLayout)})
 ]}
 let plans=[...proposalPlans(),makeReference()],idx=0,step=1,dimensions=true,magnetic=true;
 let proposalsAdded=false,extraProposalsAdded=false;
@@ -415,7 +417,7 @@ try{
   idx=clamp(saved.idx,0,plans.length-1);step=prior&&saved.step===10?1:(saved.step||1);dimensions=saved.dimensions!==false;magnetic=saved.magnetic!==false
  }
 }catch{}
-// Keep exactly three built-in suggestions and the locked reference. Never discard a custom layout.
+// Keep four built-in suggestions and the locked reference. Never discard a custom layout.
 if(!initial){
  const active=plans[idx],fresh=proposalPlans(),previous=new Map([
   [perimeterName,[previousPerimeterLayout]],[dualColdName,[dualColdLayout]],
@@ -559,7 +561,7 @@ function operatingAccess(ps){
  return bad;
 }
 
-const accessTrialNames=new Set([compareName,packedName,perimeterName]);
+const accessTrialNames=new Set([compareName,packedName,perimeterName,sketchName]);
 function accessReview(t){
  return accessTrialNames.has(t.name)?operatingAccess(t.pos):[];
 }
@@ -965,7 +967,7 @@ function switchPlan(n){idx=n;plan=plans[n];pos=plan.pos;drain=plan.drain.slice()
 function option(ac,ic,txt,desc='',cl=''){return button(ac,ic,'<span>'+esc(txt)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>','option '+cl,esc(txt))}
 function confirmation(title,txt,act){pop(title,'<p>'+esc(txt)+'</p><div class="actions">'+button('close','','取消')+button(act,'',title,'pri')+'</div>')}
 function planMenu(){
- pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===compareName?'17 組比較（上半區仍不可用）· ':t.name===packedName?'全部八部爐具 · 中央供電待確認 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(accessTrialNames.has(t.name)?' · '+accessReview(t).length+' 組操作位未通過':'')+(Object.keys(cautionReview(t.pos)).length?' · '+Object.keys(cautionReview(t.pos)).length+' 組黃色提醒':''),i===idx?'on':'')).join('')+
+ pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===sketchName?'按手繪圖試擺 · 四門櫃留在舖外 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===compareName?'17 組比較（上半區仍不可用）· ':t.name===packedName?'全部八部爐具 · 中央供電待確認 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(accessTrialNames.has(t.name)?' · '+accessReview(t).length+' 組操作位未通過':'')+(Object.keys(cautionReview(t.pos)).length?' · '+Object.keys(cautionReview(t.pos)).length+' 組黃色提醒':''),i===idx?'on':'')).join('')+
  '<hr>'+option('create','plus','新增方案','預設使用原圖 19 組設備位置')+option('duplicate','copy',plan.reference?'複製原圖':'複製目前方案')+(plan.reference?'':option('rename','edit','重新命名')+(plans.length>1?option('del','remove','刪除目前方案','','warn'):'')))
 }
 function newPlan(mode){
@@ -1035,7 +1037,7 @@ function showDimensionList(){
 }
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>尺寸清單</h4><p>「尺寸」顯示固定外牆、去水槽及選取設備嘅標尺；設備清單旁「尺寸清單」載有原圖全部 23 個平面標尺及設備原尺寸。原設備排位間距只在原圖清單，唔會當成移位後嘅尺寸。* 代表原圖與試擺底圖對應尺寸有差異待覆尺。</p><h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
-<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>三個方案（兩張工作枱均暫放舖外）</h4><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
+<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>四個方案（兩張工作枱均暫放舖外）</h4><p>「手繪方案」保留原有牆身及去水槽，按手繪圖方向轉半圈擺放。斜線區暫作平台冷凍雪櫃位置，四門櫃留在舖外。請核對退入區及操作空間。</p><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
 function exportMenu(){
