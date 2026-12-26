@@ -35,7 +35,9 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 @media(max-width:370px){#flag{max-width:55%}} body.focus aside:not(.open),body.focus .legend,body.focus header{display:none}body.focus .mobile[data-act=equipment]{display:inline-flex!important}body.focus .bar{display:flex}body.focus aside.open{display:flex;position:fixed;right:0;top:0;bottom:0;z-index:6} @media(max-width:450px){body.focus .bar #planbtn span{max-width:47px}body.focus [data-act=reset]{display:none}} body:not(.focus) #focuslist{display:none!important}.yardtag{display:inline-block;font-size:12px;font-style:normal;color:#086960;background:#e1f4f0;padding:1px 6px;border-radius:4px;margin-left:6px}.tabs button{font-size:13px;gap:2px;padding:7px 2px}#sel [data-act=stage]{color:#005d53;font-weight:bold}#canvas.moving .hints,#canvas.moving .zooms,#canvas.moving #sel,#canvas.moving #flag,#canvas.moving #issues{visibility:hidden}#moveinfo.blocked{background:#af3927}
 @media(max-width:760px){#sel [data-act=stage] .ico,#sel [data-act=clearance]{display:none}#sel .selname{overflow:hidden}#sel .selname strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #moveinfo.warning{background:#fff1ed;color:#a32f20;border:1px solid #da7565}
-#moveinfo.caution,#issues.caution{background:#fff5d9;color:#875c10;border:1px solid #e7c66b}.item.caution{background:#fffaeb}.item .cautiontext{display:block;color:#90620d;font-size:12px;line-height:1.35;margin-top:4px}#sel #cautionreason{width:100%;color:#90620d;font-size:12px;padding:3px 2px 0}.stacktag{display:inline-block;color:#805909;background:#fff0c6;padding:1px 5px;border-radius:4px;font-size:11px;font-style:normal;margin-left:5px}</style></head><body>
+#moveinfo.caution,#issues.caution{background:#fff5d9;color:#875c10;border:1px solid #e7c66b}.item.caution{background:#fffaeb}.item .cautiontext{display:block;color:#90620d;font-size:12px;line-height:1.35;margin-top:4px}#sel #cautionreason{width:100%;color:#90620d;font-size:12px;padding:3px 2px 0}.stacktag{display:inline-block;color:#805909;background:#fff0c6;padding:1px 5px;border-radius:4px;font-size:11px;font-style:normal;margin-left:5px} .dim-list-btn{font-size:12px;padding:4px 7px;color:#086b60;background:#e6f3ee;white-space:nowrap}
+ .dim-table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}.dim-table td,.dim-table th{padding:7px 3px;text-align:left;border-bottom:1px solid #e3eaec;vertical-align:top}.dim-table td:last-child,.dim-table th:last-child{text-align:right;width:43%;font-variant-numeric:tabular-nums}.dim-table th{color:#526b73;font-weight:600;font-size:12px}.dim-note{border:1px solid #e8d198;border-radius:8px;padding:8px 10px;background:#fffae9;color:#795c19!important}.dim-table .dim-sub{color:#64767c;font-size:12px} @media(max-width:430px){.panelhead .row{gap:5px}.dim-list-btn{padding:4px 5px;font-size:12px}#counts{font-size:12px}.dim-table{font-size:13px}}
+</style></head><body>
 <div id="app">
 <header><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#076a5d"/><g stroke="white" stroke-width="2.1" stroke-linejoin="round" fill="none"><path d="M8 29V9H29V29H22M8 19H17V9M17 19V29H13M29 22H24V16H29"/></g><circle cx="8" cy="29" r="2.3" fill="#a6efc7"/></svg>廚房試擺室</div><div class="sep"></div><div class="address">景隆街 5 號 · 地下 3A 舖</div><div class="fill"></div><div id="saved"></div><button data-act="equipment" class="ghost mobile" data-ic="box">設備</button><button class="pri" data-act="export" data-ic="share">匯出<span class="desktop">方案</span></button></header>
 <div class="shell"><main class="work"><div class="bar"><button data-act="equipment" data-ic="box" class="mobile icoBtn" style="display:none" title="設備" id="focuslist"></button>
@@ -50,7 +52,7 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 <div id="sel" class="floater" hidden></div><div id="moveinfo" hidden></div>
 </div><div class="legend" id="legend"></div></main>
 <div id="shade" data-act="hide" hidden></div>
-<aside id="side"><div class="panelhead"><div class="row"><strong>設備清單</strong><span id="counts"></span><button class="icoBtn mobile" data-act="hide" data-ic="x" title="關閉"></button></div><div id="tabs" class="tabs"></div></div><div id="list"></div></aside>
+<aside id="side"><div class="panelhead"><div class="row"><strong>設備清單</strong><button class="dim-list-btn" data-act="dimension-list">尺寸清單</button><span id="counts"></span><button class="icoBtn mobile" data-act="hide" data-ic="x" title="關閉"></button></div><div id="tabs" class="tabs"></div></div><div id="list"></div></aside>
 </div></div>
 <div id="toast" hidden></div><div id="print" hidden></div>
 <dialog id="dialog"><div class="hd"><strong id="title"></strong><button class="icoBtn" data-ic="x" title="關閉" data-act="close"></button></div><div class="body" id="body"></div></dialog>
@@ -97,6 +99,19 @@ const eq=[
  ['雙星盆枱（單冷）',1200,600,4,'sink',650,'雙星盆枱','單層牆上架（下三角板）',[1200,350,350]],
  ['方腳雙層工作枱',1500,800,5,'table',800],['雙層工作枱',1205,588,5,'table',800]
 ].map(([name,w,h,c,k,height,short,upper,ud],i)=>({name,w,h,c,k,height,short:short||name,upper,ud,i}));
+// Transcribed from the original printed shop plan. Keep source values separate from modeled geometry.
+const sourceDimGroups=[
+ ['上方外牆分段',[
+  ['左上凹位橫向','680'],['廚房上方橫向','4,700'],['間牆右側凹位','460'],['藍色雙門一段','820'],['最右側橫向','1,100']]],
+ ['左方及下方外圍',[
+  ['左上凹位縱向','340'],['左側直邊','3,000'],['下方至 6,800 位置','6,800'],['舖位總長','7,760']]],
+ ['右方凹位、洗手間及門位',[
+  ['上方凹位深度','610'],['凹位高差','180'],['右上凹位縱向','1,260'],['洗手間上方短位','280'],['洗手間短牆回角','90'],['該門洞','650'],['下方短牆至底邊','610'],['洗手間內側縱向','1,350'],['最右側總縱向','1,610']]],
+ ['原圖設備間距（未移位時）',[
+  ['保溫枱至中央工作枱','690'],['中央工作枱至下排爐具','670'],['上下排設備之間','2,140'],['中央工作枱至四門高身雪櫃','750'],['展示櫃前至四門高身雪櫃上端','940']]]
+];
+const sourceDimensionNote='原圖右方標示 1,260 及 280 mm，現有試擺底圖對應位置分別為 1,300 及 260 mm；原圖數字照錄，兩處以 * 標示，待覆尺。原圖設備間距只供對照，移位後須重新量度。';
+function sourceEquipSize(e){return e.i===2?'400 × 600 × 800/50':[e.w,e.h,...(e.height?[e.height]:[])].map(fmt).join(' × ')}
 const supportKinds=new Set(['table','freezer','cold']);
 const canSupport=i=>supportKinds.has(eq[i].k);
 const canMount=i=>!canSupport(i)&&!['tall','sink','serve'].includes(eq[i].k);
@@ -654,6 +669,41 @@ function drainArt(dim,edit){
  if(active)art+=rec(x-11,y-12,w+22,h+24,'none',col,16,8,'stroke-dasharray="34 14"');
  return '<g '+(edit?'data-drain="true" role="button" tabindex="0" aria-label="去水槽" style="cursor:move"':'')+'>'+art+'</g>'
 }
+// Vertical architecture dimension; text always reads upward, left of its dimension line.
+function vSize(x,a,b,label,col=slate,fs=90,side=-1,shift=0){
+ const halo='paint-order="stroke fill" stroke="#f9fcfd" stroke-width="23" stroke-linejoin="round"';
+ const cy=(a+b)/2+shift,txx=x+side*(fs*.8);
+ return path(`M${x} ${a}V${b}M${x-35} ${a}h70m-57 29l58 -58M${x-35} ${b}h70m-57 29l58 -58`,col,7)+
+ '<g transform="rotate(-90 '+txx+' '+cy+')">'+tx(txx,cy,label,fs,col,650,halo)+'</g>';
+}
+function originalArchitectureArt(){
+ const col='#53666d',warn='#986715',ext='#9ba9ad';
+ let g='<g id="source-dimensions" aria-label="原圖外牆與門位尺寸（毫米）" pointer-events="none">';
+ const sourceTop=[0,680,5380,5840,6660,7760],topYs=[340,0,0,430,430,1730];
+ for(let i=0;i<sourceTop.length-1;i++)g+=sizeLine(sourceTop[i],sourceTop[i+1],-435,fmt(sourceTop[i+1]-sourceTop[i]),col,91);
+ g+=sourceTop.map((x,i)=>line(x,-390,x,topYs[i]-25,ext,6,'stroke-dasharray="30 21"')).join('');
+ // Original left wall chain and total; bottom chain records the 6,800 datum.
+ g+=vSize(-190,0,340,'340',col,85)+vSize(-190,340,3340,'3,000',col)+vSize(-425,0,3340,'3,340',col,100);
+ g+=path('M-470 0H645M-235 340H-28M-470 3340H-28',ext,6,'stroke-dasharray="30 21"');
+ g+=sizeLine(0,6800,3545,'6,800',col,94)+sizeLine(0,7760,3760,'7,760',col,103);
+ g+=path('M0 3370V3795M6800 3370V3580M7760 3370V3795',ext,6,'stroke-dasharray="30 21"');
+ // Top right step: 610 and 180, followed by the source discrepancy at 1,260.
+ g+=vSize(5535,0,610,'610',col,82,1)+vSize(5720,430,610,'180',col,70,1);
+ g+=path('M5410 0H5570M5410 610H5750M5750 430H5835',ext,6,'stroke-dasharray="24 18"');
+ g+=vSize(6880,430,1730,'1,260*',warn,89,1)+path('M6690 430H6910M6690 1730H6910',ext,6,'stroke-dasharray="24 18"');
+ // Original right end chain: 280 + 90 + 650 + 610; also 1,350 and 1,610.
+ g+=vSize(7950,1730,1990,'280*',warn,78,1)+vSize(7950,1990,2080,'90',col,70,1)+vSize(7950,2080,2730,'650',col,88,1)+vSize(7950,2730,3340,'610',col,88,1);
+ g+=vSize(8195,1990,3340,'1,350',col,94,1)+vSize(8440,1730,3340,'1,610',col,96,1);
+ g+=path('M7795 1730H8470M7795 1990H8225M7795 2080H7985M7795 2730H7985M7795 3340H8470',ext,6,'stroke-dasharray="24 18"');
+ g+=tx(7510,860,'* 原圖尺寸待覆核',85,warn,650)+tx(7510,980,'1,260 / 280',85,warn,650);
+ return g+'</g>';
+}
+function selectedDeviceDimensions(i,ps){
+ if(i<0||!ps[i])return '';
+ const [x,y,w,h]=box(i,ps[i]),col='#176e62',fs=88;
+ const hy=y<220?y+h+110:y-100,vx=x<650?x+w+90:x-95,side=x<650?1:-1;
+ return '<g pointer-events="none" aria-label="所選設備平面尺寸 '+w+' × '+h+' 毫米">'+sizeLine(x,x+w,hy,fmt(w),col,fs)+vSize(vx,y,y+h,fmt(h),col,fs,side)+'</g>';
+}
 function fixedArt(dim=dimensions){
  let g=walls.map(b=>rec(...b,navy)).join('')
  g+=path('M5840 916H6660 M5840 916V1326M6660 916V1326 M5455 1320H6055',blue,19)+path('M5840 1326A410 410 0 0 0 6250 916A410 410 0 0 0 6660 1326M5455 1920A600 600 0 0 0 6055 1320',blue,11,'stroke-dasharray="30 17"')
@@ -661,10 +711,10 @@ function fixedArt(dim=dimensions){
  g+=path('M6200 1660l100 74 100-74M6200 1800l100 74 100-74M5860 1970l-78 82 78 82M5680 1970l-78 82 78 82','#6994ad',15)
  g+=tx(5150,1100,'間隔牆',91,navy,600)
  if(dim){
-  g+=sizeLine(0,1200,-196,'1,200',teal)+sizeLine(1200,5380,-196,'4,180')+sizeLine(5380,7760,-196,'2,380')+sizeLine(0,7760,3660,'7,760',slate,110)
-  g+=`<g transform="translate(-188 3340) rotate(-90)">${sizeLine(0,3340,0,'3,340')}</g>`
-  g+=path('M0 -120V268M1200 -120V-40M5380 -120V-40M7760 -120V1635M0 3420V3580M7760 3420V3580M-128 0H580M-128 3340H-48','#91a5b0',6,'stroke-dasharray="26 24"')
-  g+=tx(6220,825,'820',87,blue)+tx(5680,1660,'約 600',89,blue)+tx(6100,2230,'門位距上牆約 1,320',91,slate)+tx(6960,2400,'650',80,slate)
+  g+=sizeLine(0,1200,-196,'1,200',teal)+sizeLine(1200,5380,-196,'4,180',teal)+sizeLine(5380,7760,-196,'2,380',teal);
+  g+=path('M1200 -120V-40M5380 -120V-40', '#91a5b0',6,'stroke-dasharray="26 24"');
+  g+=tx(6220,825,'820',87,blue)+tx(5680,1660,'約 600',89,blue)+tx(6100,2230,'門位距上牆約 1,320',91,slate);
+  g+=originalArchitectureArt();
  }
  return g
 }
@@ -684,7 +734,7 @@ function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
  ordered.forEach(i=>{let p=ps[i];objs+=device(i,p,i===active,!!bad[i],!!yellow[i],links[i]);
   if(edit&&out(i,p)){let [x,y,w,h]=box(i,p);objs+=rec(x-26,y-26,w+52,h+52,'none',teal,10,20,'stroke-dasharray="30 24" pointer-events="none"')}
  });
- return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm,edit)} ${dm?drainDimensionArt()+islandClearanceArt(ps):''}</g>`
+ return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm,edit)} ${dm?drainDimensionArt()+islandClearanceArt(ps)+(edit?selectedDeviceDimensions(active,ps):''):''}</g>`
 }
 function badge(i){return `<i class="sq" style="color:${cats[i][2]};background:${cats[i][4]}"></i>`}
 $('legend').innerHTML=cats.map(([name],i)=>'<span>'+badge(i)+name.slice(0,2)+'</span>').join('')+'<span class="unit">單位 mm</span>'
@@ -693,7 +743,7 @@ $('hint').innerHTML=icon('move')+'拖出舖外暫放 · 拖返入舖試擺'
 const mob=()=>matchMedia('(max-width:970px),(max-height:575px)').matches
 let fullBounds
 function measure(){
- let l=-525,t=-520,r=W+440,b=yardY+1130
+ let l=-650,t=-680,r=W+910,b=yardY+1130
  pos.forEach((p,i)=>{if(!out(i,p))return;let [x,y,w,h]=box(i,p);l=Math.min(l,x-160);t=Math.min(t,y-160);r=Math.max(r,x+w+160);b=Math.max(b,y+h+160)})
  fullBounds={cx:(l+r)/2,cy:(t+b)/2,w:r-l,h:b-t}
 }
@@ -733,7 +783,7 @@ function panel(){
  html+=' <div class="gtitle">'+badge(c)+name+' <em>'+arr.length+'</em></div>'
  for(let e of arr){
  let i=e.i,src=pos[i],present=!!src;
- html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+'</small>':''}<small>${fmt(e.w)} × ${fmt(e.h)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
+ html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+' · '+e.ud.map(fmt).join(' × ')+' mm</small>':''}<small>${sourceEquipSize(e)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
  }
  })
  $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見衝突或提醒':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
@@ -969,8 +1019,22 @@ function adjustment(){
  let [a,c]=limit(sel,draft[0]+dx*inc,draft[1]+dy*inc,draft[2]);$('xm').value=a;$('ym').value=c;sync()})
  $('adj').onsubmit=e=>{e.preventDefault();sync();modal.close();change(sel,draft)}
 }
+function sourceDimTable(rows,heading="原圖 mm"){
+ return '<table class="dim-table"><thead><tr><th>標尺位置</th><th>'+esc(heading)+'</th></tr></thead><tbody>'+rows.map(([n,v])=>'<tr><td>'+esc(n)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table>';
+}
+function sourceDimSections(){
+ return sourceDimGroups.map(([title,rows])=>'<h4>'+esc(title)+'</h4>'+sourceDimTable(rows)).join('');
+}
+function currentDimSections(){
+ const d=drainOffsets();
+ return sourceDimTable([['舖面退入','1,200'],['退入後主廚房長','4,180'],['右段長','2,380'],['總深（340 + 3,000）','3,340'],['斜坡 闊 × 深','1,100 × 1,040'],['間牆厚（暫定）','75'],['間牆門闊（估算）','約 600'],['間牆門起點距上牆（估算）','約 1,320'],['去水槽 長 × 闊',fmtDrain(drain[2])+' × '+fmtDrain(drain[3])],['去水槽 左／右',fmtDrain(d.left)+' / '+fmtDrain(d.right)],['去水槽 上／下',fmtDrain(d.top)+' / '+fmtDrain(d.bottom)]],'現有 mm');
+}
+function showDimensionList(){
+ let equipment=eq.map(e=>'<tr><td>'+esc(e.name)+(e.upper?'<div class="dim-sub">連 '+esc(e.upper)+'</div>':'')+'</td><td>'+esc(sourceEquipSize(e))+(e.upper?'<div class="dim-sub">'+e.ud.map(fmt).join(' × ')+'</div>':'')+'</td></tr>').join('');
+ pop('原圖尺寸清單','<p>單位：mm。原圖 23 個平面標尺全部照錄；尺寸按所對應位置分類。設備尺寸為原方向的闊 × 深 × 高（原圖無高度則只列闊 × 深）。</p><p class="dim-note">'+esc(sourceDimensionNote)+'</p>'+sourceDimSections()+'<h4>現有試擺底圖／去水槽尺寸</h4><p>依最新要求及目前配置，並非原圖標註。</p>'+currentDimSections()+'<h4>原圖設備尺寸</h4><table class="dim-table"><thead><tr><th>設備</th><th>闊 × 深 × 高（mm）</th></tr></thead><tbody>'+equipment+'</tbody></table><p>單缸炸爐 800/50 為原圖原寫法，未自行解讀。</p><div class="actions">'+button('original','file','查看原圖','soft')+button('close','','關閉','pri')+'</div>',true);
+}
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
-<h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
+<h4>尺寸清單</h4><p>「尺寸」顯示固定外牆、去水槽及選取設備嘅標尺；設備清單旁「尺寸清單」載有原圖全部 23 個平面標尺及設備原尺寸。原設備排位間距只在原圖清單，唔會當成移位後嘅尺寸。* 代表原圖與試擺底圖對應尺寸有差異待覆尺。</p><h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
 <h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>三個方案（兩張工作枱均暫放舖外）</h4><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
@@ -989,12 +1053,12 @@ function exportMenu(){
 }
 function summary(){let {n,yard,off}=totals(pos);return '舖內 '+n+' 組　｜　舖外 '+yard+' 組　｜　待擺 '+off+' 組　｜　'+Object.keys(problems).length+' 組有衝突 · '+Object.keys(cautions).length+' 組黃色提醒'}
 function excluded(){return eq.filter(e=>!pos[e.i]||out(e.i,pos[e.i])).map(e=>(pos[e.i]?'舖外 · ':'待擺 · ')+e.name)}
-function overview(){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-470 -520 8510 4350" width="3200" height="1636" style="height:auto">'+svgContent(-1,internal(pos),problems,true,false)+'</svg>'}
+function overview(){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-650 -680 9320 4550" width="3200" height="1636" style="height:auto">'+svgContent(-1,internal(pos),problems,true,false)+'</svg>'}
 function doPrint(){
  let unplaced=excluded()
- $('print').innerHTML='<h2>景隆街 5 號地下 3A 舖　 /　'+esc(plan.name)+'</h2>'+overview()+'<p>'+summary()+'　單位 mm · 門位及門闊為估算，牆厚暫按 75 mm。離牆預留屬試擺值，須按型號核實。</p><p>'+esc(drainOffsetText())+' 施工前須覆尺。</p><p>未入舖　'+(unplaced.join('、')||'無')+'</p><div class="sheet"><h2>設備清單　/　'+esc(plan.name)+'</h2><p>尺寸以毫米計。X、Y 由原圖左上角量至設備左上角，向右及向下為正。上層配件隨主設備移動。</p><table><thead><tr><th>名稱</th><th>原尺寸（寬 × 深）</th><th>離牆預留</th><th>X</th><th>Y</th><th>方向</th><th>擺位提示</th></tr></thead><tbody>'+eq.map((e,i)=>{
- const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.upper?'<br>'+e.upper:'')+'</td><td>'+e.w+' × '+e.h+(e.upper?'<br>'+e.ud.slice(0,2).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':[...(problems[i]||[]),...(cautions[i]||[])].join('、')||'已放')+'</td></tr>'
- }).join('')+'</tbody></table></div>'
+ $('print').innerHTML='<h2>景隆街 5 號地下 3A 舖　 /　'+esc(plan.name)+'</h2>'+overview()+'<p>'+summary()+'　單位 mm · 門位及門闊為估算，牆厚暫按 75 mm。離牆預留屬試擺值，須按型號核實。</p><p>'+esc(drainOffsetText())+' 施工前須覆尺。</p><p>未入舖　'+(unplaced.join('、')||'無')+'</p><div class="sheet"><h2>設備清單　/　'+esc(plan.name)+'</h2><p>尺寸以毫米計。X、Y 由原圖左上角量至設備左上角，向右及向下為正。上層配件隨主設備移動。</p><table><thead><tr><th>名稱</th><th>原尺寸（闊 × 深 × 高）</th><th>離牆預留</th><th>X</th><th>Y</th><th>方向</th><th>擺位提示</th></tr></thead><tbody>'+eq.map((e,i)=>{
+ const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.upper?'<br>'+e.upper:'')+'</td><td>'+sourceEquipSize(e)+(e.upper?'<br>'+e.ud.map(fmt).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':[...(problems[i]||[]),...(cautions[i]||[])].join('、')||'已放')+'</td></tr>'
+ }).join('')+'</tbody></table></div><div class="sheet"><h2>原圖標尺清單</h2><p>'+esc(sourceDimensionNote)+'</p>'+sourceDimSections()+'<p>單位 mm；設備尺寸已列於前頁，單缸炸爐 800/50 為原圖寫法。</p></div>'
  modal.close();window.print()
 }
 function download(blob,ext){
@@ -1051,7 +1115,8 @@ function handle(a){
  case 'portable':standalone();break
  case 'data':download(new Blob([JSON.stringify({version:'3A-S8',name:plan.name,pos,gaps:plan.gaps,drain})],{type:'application/json'}),'json');break
  case 'load':$('input').click();break
- case 'original':pop('店主原圖','<p>原圖尚未加入退入線、直間牆及去水槽。可在方案選單選「原圖試擺」對照。</p><div style="overflow:auto"><img id="orig" alt="店主設備平面圖" src="'+original+'"></div><div class="actions">'+button('enlarge','plus','放大原圖','ghost')+button('owner','layers','以原圖位置新增方案','pri')+'</div>',true);break
+ case 'original':pop('店主原圖','<p>原圖尚未加入退入線、直間牆及去水槽。可在方案選單選「原圖試擺」對照。</p><div style="overflow:auto"><img id="orig" alt="店主設備平面圖" src="'+original+'"></div><div class="actions">'+button('enlarge','plus','放大原圖','ghost')+button('dimension-list','ruler','尺寸清單','soft')+button('owner','layers','以原圖位置新增方案','pri')+'</div>',true);break
+ case 'dimension-list':showDimensionList();break
  case 'owner':newPlan('create');break
  case 'enlarge':{let im=$('orig');im.style.width=im.style.width==='1800px'?'100%':'1800px';$('body').querySelector('[data-act="enlarge"]').textContent=im.style.width==='1800px'?'顯示全圖':'放大原圖';break}
  case 'dims':dimensions=!dimensions;save();setView();render();break
