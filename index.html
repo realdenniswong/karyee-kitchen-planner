@@ -626,7 +626,7 @@ function islandClearanceArt(ps){
  if(plan.name!==packedName||!same(ps,parkOmitted(packedLayout)))return '';
  const col='#426c70',halo='paint-order="stroke fill" stroke="white" stroke-width="22" stroke-linejoin="round"'
  const dim=(x1,x2,y,caption)=>path(`M${x1} ${y}H${x2}M${x1-24} ${y+24}l48 -48M${x2-24} ${y+24}l48 -48`,col,8)+tx((x1+x2)/2,y-80,caption,88,col,700,halo);
- return '<g pointer-events="none" aria-label="中央設備島兩側通道：左 600 mm，右 630 mm">'+dim(1900,2500,1810,'600 通道')+dim(4750,5380,1810,'630 通道')+'</g>';
+ return '<g pointer-events="none" aria-label="中央設備島兩側通道：左 600 mm，右 630 mm">'+dim(1900,2500,1930,'600 通道')+dim(4750,5380,1930,'630 通道')+'</g>';
 }
 function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
  let s=planArt(dm),objs='';
