@@ -34,7 +34,8 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 @media(max-width:365px){.bar [data-act=help]{display:none}.bar #planbtn span{max-width:52px}#sel button{padding:4px!important}}
 @media(max-width:370px){#flag{max-width:55%}} body.focus aside:not(.open),body.focus .legend,body.focus header{display:none}body.focus .mobile[data-act=equipment]{display:inline-flex!important}body.focus .bar{display:flex}body.focus aside.open{display:flex;position:fixed;right:0;top:0;bottom:0;z-index:6} @media(max-width:450px){body.focus .bar #planbtn span{max-width:47px}body.focus [data-act=reset]{display:none}} body:not(.focus) #focuslist{display:none!important}.yardtag{display:inline-block;font-size:12px;font-style:normal;color:#086960;background:#e1f4f0;padding:1px 6px;border-radius:4px;margin-left:6px}.tabs button{font-size:13px;gap:2px;padding:7px 2px}#sel [data-act=stage]{color:#005d53;font-weight:bold}#canvas.moving .hints,#canvas.moving .zooms,#canvas.moving #sel,#canvas.moving #flag,#canvas.moving #issues{visibility:hidden}#moveinfo.blocked{background:#af3927}
 @media(max-width:760px){#sel [data-act=stage] .ico,#sel [data-act=clearance]{display:none}#sel .selname{overflow:hidden}#sel .selname strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-#moveinfo.warning{background:#fff1ed;color:#a32f20;border:1px solid #da7565}</style></head><body>
+#moveinfo.warning{background:#fff1ed;color:#a32f20;border:1px solid #da7565}
+#moveinfo.caution,#issues.caution{background:#fff5d9;color:#875c10;border:1px solid #e7c66b}.item.caution{background:#fffaeb}.item .cautiontext{display:block;color:#90620d;font-size:12px;line-height:1.35;margin-top:4px}#sel #cautionreason{width:100%;color:#90620d;font-size:12px;padding:3px 2px 0}.stacktag{display:inline-block;color:#805909;background:#fff0c6;padding:1px 5px;border-radius:4px;font-size:11px;font-style:normal;margin-left:5px}</style></head><body>
 <div id="app">
 <header><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#076a5d"/><g stroke="white" stroke-width="2.1" stroke-linejoin="round" fill="none"><path d="M8 29V9H29V29H22M8 19H17V9M17 19V29H13M29 22H24V16H29"/></g><circle cx="8" cy="29" r="2.3" fill="#a6efc7"/></svg>廚房試擺室</div><div class="sep"></div><div class="address">景隆街 5 號 · 地下 3A 舖</div><div class="fill"></div><div id="saved"></div><button data-act="equipment" class="ghost mobile" data-ic="box">設備</button><button class="pri" data-act="export" data-ic="share">匯出<span class="desktop">方案</span></button></header>
 <div class="shell"><main class="work"><div class="bar"><button data-act="equipment" data-ic="box" class="mobile icoBtn" style="display:none" title="設備" id="focuslist"></button>
@@ -96,6 +97,9 @@ const eq=[
  ['雙星盆枱（單冷）',1200,600,4,'sink',650,'雙星盆枱','單層牆上架（下三角板）',[1200,350,350]],
  ['方腳雙層工作枱',1500,800,5,'table',800],['雙層工作枱',1205,588,5,'table',800]
 ].map(([name,w,h,c,k,height,short,upper,ud],i)=>({name,w,h,c,k,height,short:short||name,upper,ud,i}));
+const supportKinds=new Set(['table','freezer','cold']);
+const canSupport=i=>supportKinds.has(eq[i].k);
+const canMount=i=>!canSupport(i)&&!['tall','sink','serve'].includes(eq[i].k);
 const legacyDefault=[[1210,12,0],[1210,2810,2],[1725,2710,2],[2170,2910,2],[2620,2710,2],[3130,2860,2],[3655,2860,2],[4130,2860,2],[1950,25,0],[3830,25,0],[4480,25,0],[2580,25,0],null,null,null,[1210,780,3],[5580,2730,2],null,null];
 const previousDefault=[[1200,150,0],[1200,2690,2],[1730,2590,2],[2160,2790,2],[2590,2590,2],[3060,2740,2],[3540,2740,2],[4020,2740,2],[1920,100,0],[3780,100,0],[4480,100,0],[2530,100,0],null,null,null,[1200,820,3],[5600,2740,2],null,null];
 const oldOwner=[[0,340,3],[145,2810,2],[840,2740,2],[1320,2840,2],[1810,2740,2],[2290,2800,2],[2760,2800,2],[3230,2800,2],[4740,25,0],[4400,1340,1],[4395,1990,1],[3690,1300,1],[730,0,0],[2530,0,0],[4030,0,0],[0,990,3],[5600,2740,2],[1440,1265,0],[4395,2752,0]];
@@ -121,7 +125,8 @@ const defaultDrain=[1950,1630,2500,drainWidths[6]];let drain=defaultDrain.slice(
 const blocks=[[5380,0,75,3340],...outside,[6800,1730,960,1610]]
 const approach=[4780,1320,600,600]
 // Fixed floor ramp: anchored to the top and right finished kitchen wall faces.
-const ramp=[5380-1300,0,1300,1040]
+const ramp=[5380-1100,0,1100,1040]
+const setback=[0,0,1200,H],frontNotch=[0,0,680,340]
 // Drain edges to the kitchen-side finished wall datums, not to equipment.
 const roundMM=n=>Math.round(n*10)/10,fmtDrain=n=>roundMM(n).toLocaleString('en-US',{maximumFractionDigits:1});
 const drainInches=h=>h===drainWidths[8]?8:6;
@@ -169,8 +174,8 @@ function freeOutside(i,r,ps,at){
  return at||[0,yardY,r]
 }
 function constraints(i,r,g,strict=true,channel=drain,withRamp=true){
- const [w,h]=dims(i,r),L=1200,R=6800-w-g,T=g,B=3340-h-g
- const solids=blocks.map(([x,y,a,b])=>[x-g,y-g,a+2*g,b+2*g])
+ const [w,h]=dims(i,r),L=0,R=6800-w-g,T=g,B=3340-h-g
+ const solids=[...blocks,frontNotch].map(([x,y,a,b])=>[x-g,y-g,a+2*g,b+2*g])
  // Equipment coordinates stay whole millimetres; round the drain exclusion edges outward.
  const [cx,cy,cw,ch]=channel,channelBounds=[Math.floor(cx),Math.floor(cy),Math.ceil(roundMM(cx+cw))-Math.floor(cx),Math.ceil(roundMM(cy+ch))-Math.floor(cy)];
  const snapFaces=solids.concat(strict&&withRamp?[ramp]:[])
@@ -210,7 +215,7 @@ function noDrop(i,p){
  if(overlaps(b,drain))return '去水槽'
  if(overlaps(b,approach)||doorZones.some(a=>overlaps(a,b)))return '門口或通道'
  if(walls.some(a=>overlaps(a,b)))return '間牆'
- if(b[0]<1200)return '舖面退入範圍'
+ if(overlaps(b,frontNotch))return '原舖面缺角（舖外）'
  if(overlaps(b,[6800,1730,960,1610]))return '洗手間'
  return '固定範圍'
 }
@@ -423,7 +428,7 @@ if(!initial){
  proposalsAdded=extraProposalsAdded=true;
 }
 {let fixed=preserveReference(plans,idx);plans=fixed.items;idx=fixed.active}
-let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},zoom=1,pan={x:0,y:0},viewport,focus=false;
+let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},cautions={},zoom=1,pan={x:0,y:0},viewport,focus=false;
 drain=plan.drain.slice();
 function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic,proposalsAdded,extraProposalsAdded}))}catch{ok=false}
 $('saved').innerHTML=icon(ok?'cloud':'warn')+(ok?'已儲存於本機':'請匯出備份')}
@@ -437,12 +442,49 @@ function swings(i,p){
 }
 function sector(b,[x,y,s,t,r]){let [a,k,w,h]=b,dx=(a-x)*s,dy=(k-y)*t,dx2=(a+w-x)*s,dy2=(k+h-y)*t
  return Math.max(dx,dx2)>0&&Math.max(dy,dy2)>0&&Math.hypot(Math.max(0,Math.min(dx,dx2)),Math.max(0,Math.min(dy,dy2)))<r-.01}
+// Only worktables and low platform refrigerators are modeled as supporting surfaces.
+function contained(inner,outer){
+ const [x,y,w,h]=inner,[a,b,u,v]=outer;return x>=a&&y>=b&&x+w<=a+u&&y+h<=b+v;
+}
+function stackLinks(ps){
+ const found={};
+ for(let i=0;i<ps.length;i++){
+  if(!ps[i]||!canMount(i))continue;
+  const b=box(i,ps[i]);
+  const bases=ps.flatMap((p,j)=>p&&canSupport(j)&&out(i,ps[i])===out(j,p)&&contained(b,box(j,p))?[j]:[]);
+  if(bases.length===1)found[i]=bases[0];
+ }
+ return found;
+}
+function cautionReview(ps){
+ const result={},links=stackLinks(ps);
+ const add=(i,m)=>(result[i]??=[]).push(m);
+ ps.forEach((p,i)=>{
+  if(!p)return;
+  if(!out(i,p)&&overlaps(box(i,p),setback))add(i,'佔用 1,200 mm 退入區 · 須確認管理處及出入要求');
+  if(links[i]!==undefined)add(i,'上層：'+eq[links[i]].name+' · 承重、散熱、操作高度待確認');
+ });
+ return result;
+}
+// Moving or turning a support preserves the relative position of its mounted equipment.
+function layoutWithMove(before,i,p){
+ const next=copy(before);next[i]=p;
+ if(!p||!before[i]||!canSupport(i))return next;
+ const [x,y,w,h]=box(i,before[i]),turn=(p[2]-before[i][2]+4)%4;
+ for(const [key,parent] of Object.entries(stackLinks(before))){
+  if(parent!==i)continue;
+  const j=+key,[a,b,u,v]=box(j,before[j]),dx=a-x,dy=b-y;
+  const [nx,ny]=[[dx,dy],[h-dy-v,dx],[w-dx-u,h-dy-v],[dy,w-dx-u]][turn];
+  next[j]=[p[0]+nx,p[1]+ny,(before[j][2]+turn)%4];
+ }
+ return next;
+}
 function check(ps=pos,gaps=plan.gaps,includeYard=true,channel=drain,withRamp=true){
- let list={},boxes=ps.map((p,i)=>p&&(includeYard||!out(i,p))?box(i,p):null);
+ let list={},links=stackLinks(ps),boxes=ps.map((p,i)=>p&&(includeYard||!out(i,p))?box(i,p):null);
  const add=(i,msg)=>{let a=list[i]??=[];if(!a.includes(msg))a.push(msg)}
  boxes.forEach((b,i)=>{if(!b)return;
  if(out(i,ps[i])){
-  boxes.forEach((a,j)=>{if(j!==i&&a&&out(j,ps[j])&&overlaps(b,a))add(i,'與'+eq[j].name+'重疊')})
+  boxes.forEach((a,j)=>{if(j!==i&&a&&out(j,ps[j])&&links[i]!==j&&links[j]!==i&&overlaps(b,a))add(i,'與'+eq[j].name+'重疊')})
   return
  }
  if(withRamp&&overlaps(b,ramp))add(i,'佔用斜坡（禁止放設備）')
@@ -453,8 +495,8 @@ function check(ps=pos,gaps=plan.gaps,includeYard=true,channel=drain,withRamp=tru
  if(overlaps(b,approach))add(i,'接近間牆門，請核對出入空間')
  if(doorZones.some(a=>overlaps(a,b)))add(i,'佔用門口或通道')
  let arcs=swings(i,ps[i]);
- if(arcs.some(s=>[...walls,...doorZones,[6800,1730,960,1610],...outside,[-3000,0,4200,3340],[0,-3000,7760,3000],[0,3340,7760,3000]].some(a=>sector(a,s))))add(i,'櫃門開合受阻')
- boxes.forEach((a,j)=>{if(i===j||!a||out(j,ps[j]))return
+ if(arcs.some(s=>[...walls,...doorZones,[6800,1730,960,1610],...outside,[-3000,0,3000,3340],frontNotch,[0,-3000,7760,3000],[0,3340,7760,3000]].some(a=>sector(a,s))))add(i,'櫃門開合受阻')
+ boxes.forEach((a,j)=>{if(i===j||!a||out(j,ps[j])||links[i]===j||links[j]===i)return
  if(overlaps(b,a))add(i,'與'+eq[j].name+'重疊')
  else if(arcs.some(s=>sector(a,s))){add(i,'櫃門受'+eq[j].name+'阻擋');add(j,'擋住'+eq[i].name+'開門')}
  })
@@ -465,7 +507,8 @@ function operatingAccess(ps){
  const step=25, rad=300, xmax=5380-rad,ymax=H-rad;
  const xs=[],ys=[];for(let x=1200+rad;x<=xmax;x+=step)xs.push(x);if(xs.at(-1)!==xmax)xs.push(xmax);
  for(let y=rad;y<=ymax;y+=step)ys.push(y);if(ys.at(-1)!==ymax)ys.push(ymax);
- const bodies=ps.flatMap((p,i)=>p&&!out(i,p)&&i!==16?[box(i,p)]:[]);
+ const links=stackLinks(ps);
+ const bodies=ps.flatMap((p,i)=>p&&!out(i,p)&&i!==16&&links[i]===undefined?[box(i,p)]:[]);
  for(const [x,y,w,h] of bodies){
   for(const a of [x-rad,x+w+rad])if(a>=1200+rad&&a<=xmax&&!xs.includes(a))xs.push(a);
   for(const b of [y-rad,y+h+rad])if(b>=rad&&b<=ymax&&!ys.includes(b))ys.push(b);
@@ -476,7 +519,7 @@ function operatingAccess(ps){
   let x=xs[k],y=ys[j],cell=j*nx+k;
   if(bodies.some(b=>overlaps([x-rad,y-rad,rad*2,rad*2],b)))continue;
   walk[cell]=1;
-  if(x>=4080+rad&&y<=1040){seen[cell]=1;q.push(cell)}
+  if(x>=ramp[0]+rad&&y<=ramp[3]){seen[cell]=1;q.push(cell)}
  }
  for(let n=0;n<q.length;n++){
   let z=q[n],k=z%nx,j=Math.floor(z/nx);
@@ -488,10 +531,12 @@ function operatingAccess(ps){
  const bad=[];
  ps.forEach((p,i)=>{
   if(!p||out(i,p)||i===16)return;
-  let [x,y,w,h]=box(i,p),r=p[2];
+  let [x,y,w,h]=box(i,p),r=p[2],base=links[i]===undefined?box(i,p):box(links[i],ps[links[i]]);
+  if(overlaps(base,setback))return; // these positions are already explicitly cautioned
+  const [bx,by,bw,bh]=base;
   let ok=q.some(z=>{
    let a=xs[z%nx],b=ys[Math.floor(z/nx)],across=r%2?b:a,lo=r%2?y:x,span=r%2?h:w;
-   let offset=r===0?b-(y+h):r===1?x-a:r===2?y-b:a-(x+w);
+   let offset=r===0?b-(by+bh):r===1?bx-a:r===2?by-b:a-(bx+bw);
    return offset>=rad&&offset<=rad+250&&across>=lo+Math.min(100,span*.25)&&across<=lo+span-Math.min(100,span*.25)
   });
   if(!ok)bad.push(i)
@@ -540,7 +585,7 @@ function swingArt(i,p){
  let h=eq[i].h
  return `<g transform="${transform(eq[i],p)}" opacity=".74">`+swings(i,p).map(([x,y,s,t,r,c,sign])=>path(`M${c} ${h}v${r}`,'#7395a7',10)+path(`M${c} ${h+r}a${r} ${r} 0 0 ${sign===1?0:1} ${sign*r} ${-r}`,'#7395a7',8,'stroke-dasharray="29 19"')).join('')+'</g>'
 }
-function device(i,p,selected=false,err=false){
+function device(i,p,selected=false,err=false,warn=false,parent){
  let e=eq[i],[x,y,w,h]=box(i,p),c=cats[e.c],r=p[2],mx=x+w/2,my=y+h/2;
  let lines=({steamer:['電熱單眼','蒸包爐'],crepe:['枱式','煎餅爐'],dumpling:['方形','餃子爐'],press:['350 半自動','壓麵機'],mix:['25 kg 臥式','和麵機'],display:['單玻璃門','展示櫃'],serve:['售飯枱玻璃罩','保溫枱（帶格）'],sink:['雙星盆枱（單冷）','單層牆上架']})[e.k]||[e.name]
  if(e.k==='sink'&&w<h)lines=['雙星盆枱','（單冷）','單層牆上架']
@@ -551,8 +596,10 @@ function device(i,p,selected=false,err=false){
  let z=`<g data-dev="${i}" role="button" aria-label="${e.name}"><g transform="${transform(e,p)}">${drawings[i]}</g>`;
  z+=rec(mx-ww/2,my-hh/2,ww,hh,bg,'none',0,20)+name
  if(err)z+=rec(x+3,y+3,w-6,h-6,'#ef534524','#d43a2b',21,20)+circle(x+52,y+48,56,'#c94030')+tx(x+52,y+45,'!',86,'white',800)
+ else if(warn)z+=rec(x+3,y+3,w-6,h-6,'#f4bc261a','#d4961b',21,20)+circle(x+52,y+48,48,'#d4961b')+tx(x+52,y+45,'!',76,'white',800)
+ if(parent!==undefined)z+=rec(x+w-160,y+12,150,104,'#fff5d5','#c89424',8,20)+tx(x+w-85,y+64,'上層',70,'#835a10',750)
  if(selected&&!out(i,p)&&plan.gaps[i]){let m=plan.gaps[i];z=rec(x-m,y-m,w+m*2,h+m*2,'#03978109','#008874',10,6,'stroke-dasharray="30 18" pointer-events="none"')+z}
- if(selected)z+=rec(x-12,y-12,w+24,h+24,'none',err?'#c53223':'#007b68',25,26)+[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>circle(a,b,26,'white',err?'#c53223':'#007b68',12)).join('')
+ if(selected)z+=rec(x-12,y-12,w+24,h+24,'none',err?'#c53223':warn?'#d4961b':'#007b68',25,26)+[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>circle(a,b,26,'white',err?'#c53223':warn?'#d4961b':'#007b68',12)).join('')
  return z+rec(x,y,w,h,'transparent')+'</g>'
 }
 
@@ -573,9 +620,9 @@ function drainDimensionArt(){
  vert(0,y,'上 '+fmtDrain(v.top))+vert(y+h,H,'下 '+fmtDrain(v.bottom))+'</g>'
 }
 function planArt(showDims=dimensions){
- let defs=`<defs><pattern id="ramp-hatch" width="112" height="112" patternUnits="userSpaceOnUse"><path d="M-1 1L113 -113 M0 112L112 0M111 113L224 0" stroke="#c7a35c" stroke-width="8" opacity=".62"/></pattern><pattern id="hatch" width="76" height="76" patternUnits="userSpaceOnUse"><path d="M-1 1L76 -76 M0 76L76 0M75 77L152 0" stroke="#bfd8d6" stroke-width="7"/></pattern><pattern id="grate" width="56" height="224" patternUnits="userSpaceOnUse"><path d="M22 0V224" stroke="#18867e" stroke-width="11"/></pattern><pattern id="tile" width="210" height="210" patternUnits="userSpaceOnUse"><path d="M210 0H0V210" stroke="#dee7ec" fill="none" stroke-width="7"/></pattern><clipPath id="foot"><path d="${outline}"/></clipPath></defs>`
+ let defs=`<defs><pattern id="ramp-hatch" width="112" height="112" patternUnits="userSpaceOnUse"><path d="M-1 1L113 -113 M0 112L112 0M111 113L224 0" stroke="#c7a35c" stroke-width="8" opacity=".62"/></pattern><pattern id="hatch" width="76" height="76" patternUnits="userSpaceOnUse"><path d="M-1 1L76 -76 M0 76L76 0M75 77L152 0" stroke="#e2cd90" stroke-width="7"/></pattern><pattern id="grate" width="56" height="224" patternUnits="userSpaceOnUse"><path d="M22 0V224" stroke="#18867e" stroke-width="11"/></pattern><pattern id="tile" width="210" height="210" patternUnits="userSpaceOnUse"><path d="M210 0H0V210" stroke="#dee7ec" fill="none" stroke-width="7"/></pattern><clipPath id="foot"><path d="${outline}"/></clipPath></defs>`
  let base=defs+`<path d="${outline}" fill="white"/><g clip-path="url(#foot)">`+
- rec(0,0,1200,H,'#edf7f4')+rec(0,0,1200,H,'url(#hatch)')+
+ rec(0,0,1200,H,'#fff8e4')+rec(0,0,1200,H,'url(#hatch)')+
  rec(...ramp,'#fff4d8')+rec(...ramp,'url(#ramp-hatch)')+
  rec(5455,0,1345,3340,'#f6fafc')+rec(6800,1730,960,1610,'#eef3f7')+rec(6800,1990,960,1350,'url(#tile)')+
  path('M5840 916V1920H5455M6660 916V1920','#b8d2dd',8,'stroke-dasharray="33 26"')+'</g>'
@@ -583,7 +630,7 @@ function planArt(showDims=dimensions){
  path('M1200 -20H5400V590H5820V410H6680V1710H7780V3360H1200',navy,40,'stroke-linejoin="miter"')+
  path('M7760 1990H6816V2080M6816 2730V3340',navy,32)
  base+=line(1200,0,1200,3340,teal,24,'stroke-dasharray="66 25"')+circle(1200,0,34,teal)+circle(1200,3340,34,teal)
- base+=rec(157,1250,880,830,'#edf7f4','none',0,30)+tx(595,1410,'舖面退入',125,teal,670)+tx(595,1640,'1,200',185,teal,740)+tx(595,1812,'mm',90,teal,610)+path('M254 1970H943m-96 -65l96 65-96 65',teal,14)
+ base+=rec(157,1250,880,830,'#fff8e4','none',0,30)+tx(595,1410,'舖面退入',125,teal,670)+tx(595,1640,'1,200',185,teal,740)+tx(595,1812,'mm · 試擺須確認',90,'#90620d',610)+path('M254 1970H943m-96 -65l96 65-96 65',teal,14)
  base+=tx(590,2950,'原舖面線',106,'#446d70')
 
  base+=rec(7080,2135,405,124,'#fff','#9daeb7',12,25)+path('M7119 2260V2440a166 166 0 0 0 332 0V2260Z','#9daeb7',14)+rec(7170,2320,230,228,'#fff','#b1c0c7',10,105)+tx(7280,2910,'洗手間',119,slate)
@@ -595,8 +642,8 @@ function rampArt(dim){
  let a=rec(x,y,w,h,'none',col,14,0,'stroke-dasharray="43 24"');
  const halo='paint-order="stroke fill" stroke="#fffaf0" stroke-width="25" stroke-linejoin="round"';
  a+=tx(cx,y+h-194,'後門斜坡 · 禁放設備',102,col,740,halo);
- if(dim)a+=tx(cx,y+h-62,'闊 1,300 · 深 1,040',91,col,690,halo);
- return '<g id="fixed-ramp" aria-label="後門斜坡，闊 1,300 mm，向內 1,040 mm，禁止放設備" pointer-events="none">'+a+'</g>';
+ if(dim)a+=tx(cx,y+h-62,'闊 1,100 · 深 1,040',91,col,690,halo);
+ return '<g id="fixed-ramp" aria-label="後門斜坡，闊 1,100 mm，向內 1,040 mm，禁止放設備" pointer-events="none">'+a+'</g>';
 }
 function drainArt(dim,edit){
  let [x,y,w,h]=drain,active=edit&&drainSelected,labelY=y>190?y-105:y+h+120;
@@ -629,11 +676,15 @@ function islandClearanceArt(ps){
  return '<g pointer-events="none" aria-label="中央設備島兩側通道：左 600 mm，右 630 mm">'+dim(1900,2500,1930,'600 通道')+dim(4750,5380,1930,'630 通道')+'</g>';
 }
 function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
- let s=planArt(dm),objs='';
- ps.forEach((p,i)=>{if(!p)return;if(!out(i,p))s+=swingArt(i,p);if(i!==active)objs+=device(i,p,false,!!bad[i])})
- if(edit)ps.forEach((p,i)=>{if(!out(i,p))return;let [x,y,w,h]=box(i,p);objs+=rec(x-26,y-26,w+52,h+52,'none',teal,10,20,'stroke-dasharray="30 24" pointer-events="none"')})
- let top=active>=0&&ps[active]?device(active,ps[active],true,!!bad[active]):'';
- return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${top}${rampArt(dm)}${drainArt(dm,edit)} ${dm?drainDimensionArt()+islandClearanceArt(ps):''}</g>`
+ let s=planArt(dm),objs='',links=stackLinks(ps),yellow=cautionReview(ps);
+ const ids=ps.flatMap((p,i)=>p?[i]:[]);
+ // Always paint the support underneath its mounted appliances, including when the support is selected.
+ const ordered=ids.sort((a,b)=>(canSupport(a)?0:links[a]!==undefined?2:1)-(canSupport(b)?0:links[b]!==undefined?2:1)||Number(a===active)-Number(b===active));
+ ps.forEach((p,i)=>{if(p&&!out(i,p)&&links[i]===undefined)s+=swingArt(i,p)});
+ ordered.forEach(i=>{let p=ps[i];objs+=device(i,p,i===active,!!bad[i],!!yellow[i],links[i]);
+  if(edit&&out(i,p)){let [x,y,w,h]=box(i,p);objs+=rec(x-26,y-26,w+52,h+52,'none',teal,10,20,'stroke-dasharray="30 24" pointer-events="none"')}
+ });
+ return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm,edit)} ${dm?drainDimensionArt()+islandClearanceArt(ps):''}</g>`
 }
 function badge(i){return `<i class="sq" style="color:${cats[i][2]};background:${cats[i][4]}"></i>`}
 $('legend').innerHTML=cats.map(([name],i)=>'<span>'+badge(i)+name.slice(0,2)+'</span>').join('')+'<span class="unit">單位 mm</span>'
@@ -672,26 +723,26 @@ function centerSelected(){
 }
 new ResizeObserver(setView).observe($('canvas'))
 function panel(){
- let {n,off,yard}=totals(pos),t=Object.keys(problems).length;
+ let {n,off,yard}=totals(pos),t=new Set([...Object.keys(problems),...Object.keys(cautions)]).size,links=stackLinks(pos);
  $('counts').textContent='舖內 '+n+' / '+eq.length+' 組'
- $('tabs').innerHTML=[['all','全部',eq.length],['yard','舖外',yard],['off','待擺',off],['bad','衝突',t]].map(([key,txt,count])=>button('tab-'+key,'',txt+' <b>'+count+'</b>',key===tab?'on':'',txt)).join('')
+ $('tabs').innerHTML=[['all','全部',eq.length],['yard','舖外',yard],['off','待擺',off],['bad','提示',t]].map(([key,txt,count])=>button('tab-'+key,'',txt+' <b>'+count+'</b>',key===tab?'on':'',txt)).join('')
  let html='';
  cats.forEach(([name,bg],c)=>{
- let arr=eq.filter(e=>e.c===c&&(tab==='all'||tab==='yard'&&out(e.i,pos[e.i])||tab==='off'&&!pos[e.i]||tab==='bad'&&problems[e.i]))
+ let arr=eq.filter(e=>e.c===c&&(tab==='all'||tab==='yard'&&out(e.i,pos[e.i])||tab==='off'&&!pos[e.i]||tab==='bad'&&(problems[e.i]||cautions[e.i])))
  if(!arr.length)return;
  html+=' <div class="gtitle">'+badge(c)+name+' <em>'+arr.length+'</em></div>'
  for(let e of arr){
  let i=e.i,src=pos[i],present=!!src;
- html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}</strong>${e.upper?'<small>連'+e.upper+'</small>':''}<small>${fmt(e.w)} × ${fmt(e.h)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}</span></button>${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
+ html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+'</small>':''}<small>${fmt(e.w)} × ${fmt(e.h)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
  }
  })
- $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見平面重疊':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
+ $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見衝突或提醒':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
 }
 function status(){
- const n=Object.keys(problems).length;
- const reviewing=accessTrialNames.has(plan.name);
- $('issues').innerHTML=icon(n?'warn':'check')+(n?n+(reviewing?' 組需調整':' 組有衝突'):reviewing?'平面及通行試算通過':'設備未見重疊');$('issues').className=n?'danger':'';
- $('issues').title='查看平面及操作位檢查；不代表已核實供電及施工條件。';
+ const n=Object.keys(problems).length,m=Object.keys(cautions).length,reviewing=accessTrialNames.has(plan.name);
+ $('issues').innerHTML=icon(n||m?'warn':'check')+(n?n+' 組衝突'+(m?' · '+m+' 組提醒':''):m?m+' 組黃色提醒':reviewing?'平面及通行試算通過':'設備未見重疊');
+ $('issues').className=n?'danger':m?'caution':'';
+ $('issues').title='查看紅色衝突及黃色提醒；試擺不代表可施工。';
 }
 function selection(){
  if(drainSelected){
@@ -704,10 +755,10 @@ function selection(){
  if(!yes)return;
  let e=eq[sel],p=pos[sel],[w,h]=dims(sel,p[2]),parked=out(sel,p)
  $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°</small></div>`+
- (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','move','<span class="txt">微調</span>','','微調位置及資料')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')
+ (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','move','<span class="txt">微調</span>','','微調位置及資料')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')+(cautions[sel]?'<div id="cautionreason">'+cautions[sel].join('、')+'</div>':'')
 }
 function paint(){
- problems=check();
+ problems=check();cautions=cautionReview(pos);
  if(!drag&&accessTrialNames.has(plan.name))for(const i of operatingAccess(pos)){
   (problems[i]??=[]).push('操作面未見可達通道（600 mm 試算）')
  }
@@ -729,7 +780,7 @@ function side(t){tab=t;panel();if((mob()&&!matchMedia('(max-width:700px) and (mi
 function change(i,p){
  if(plan.reference){tell('原圖已鎖定，請先新增試擺方案。');return}
  if(p&&!ready(i,p,pos,plan.gaps)){tell('位置受阻，請揀另一個位置。');return}
- let before=copy(pos);pos[i]=p;drainSelected=false;sel=p?i:-1;commit(before)
+ let before=copy(pos);pos=layoutWithMove(before,i,p);drainSelected=false;sel=p?i:-1;commit(before)
  if(p)reveal(i)
 }
 function choose(i,scroll=false){drainSelected=false;sel=i;render();if(scroll&&!mob()&&i>=0){let item=document.querySelector('[data-row="'+i+'"]');if(item)item.scrollIntoView({block:'nearest'})}}
@@ -748,13 +799,13 @@ function nudge(mx,my){if(!pos[sel])return;let [x,y,r]=pos[sel];change(sel,out(se
 function add(i){
  if(plan.reference){tell('原圖已鎖定，請先新增試擺方案。');return}
  let rot=(pos[i]||presets.current[i]||presets.owner[i])[2],best=Infinity,choice,fallback,fallbackCost=Infinity,ps=copy(pos)
- for(let r of [rot,(rot+1)%4]){let [w,h]=dims(i,r);let [fx,fy]=constraints(i,r,plan.gaps[i]).faces(0,0,0,true),xx=new Set([...fx,1200,1950,2400]),yy=new Set([...fy,780,1630-h,1730,2710-h,2340])
+ for(let r of [rot,(rot+1)%4]){let [w,h]=dims(i,r);let [fx,fy]=constraints(i,r,plan.gaps[i]).faces(0,0,0,true),xx=new Set([...fx,0,680,1200,1950,2400]),yy=new Set([...fy,780,1630-h,1730,2710-h,2340])
  for(let j=0;j<pos.length;j++)if(pos[j]){let [a,b,c,d]=box(j,pos[j]);xx.add(a+c);xx.add(a-w);yy.add(b+d);yy.add(b-h)}
  for(let x of xx)for(let y of yy){
- if(x<1200||y<0||x+w>6800||y+h>3340)continue;
+ if(x<0||y<0||x+w>6800||y+h>3340)continue;
  if(!constraints(i,r,plan.gaps[i]).allowed(x,y))continue;let b=[x,y,w,h];if([...walls,...outside,...doorZones,drain].some(a=>overlaps(a,b)))continue;
  ps[i]=[x,y,r];
- let cost=Math.hypot(x+w/2-3200,y+h/2-2070)+(r===rot?0:500),issues=check(ps)[i]
+ let cost=Math.hypot(x+w/2-3200,y+h/2-2070)+(r===rot?0:500)+(cautionReview(ps)[i]?4000:0),issues=check(ps)[i]
  if(!issues&&cost<best){best=cost;choice=ps[i]}
  let conflictCost=cost+(issues?.length||0)*2500
  if(conflictCost<fallbackCost){fallbackCost=conflictCost;fallback=ps[i]}
@@ -845,14 +896,14 @@ svg.addEventListener('pointermove',e=>{
  if(drag.channel){
  let [x,y]=drag.beforeDrain;drain=drainPosition(Math.round((x+dx/k)/step)*step,Math.round((y+dy/k)/step)*step,!e.altKey);
  paint();selection();let t=$('moveinfo'),d=drainOffsets(),conflict=pos.some((p,i)=>p&&!out(i,p)&&overlaps(box(i,p),drain));
- t.classList.remove('blocked');t.classList.toggle('warning',conflict);t.textContent='去水槽 '+drainInches(drain[3])+'″ · 左 '+fmtDrain(d.left)+' / 右 '+fmtDrain(d.right)+' / 上 '+fmtDrain(d.top)+' / 下 '+fmtDrain(d.bottom)+(conflict?' · 遮住設備，請核對':'');t.hidden=false;return
+ t.classList.remove('blocked','caution');t.classList.toggle('warning',conflict);t.textContent='去水槽 '+drainInches(drain[3])+'″ · 左 '+fmtDrain(d.left)+' / 右 '+fmtDrain(d.right)+' / 上 '+fmtDrain(d.top)+' / 下 '+fmtDrain(d.bottom)+(conflict?' · 遮住設備，請核對':'');t.hidden=false;return
  }
  if(i<0){pan={x:oldpan.x-dx/k,y:oldpan.y-dy/k};setView();return}
  let [x,y,r]=before[i],pointer=loc(e.clientX,e.clientY)
  let result=dragTarget(i,x+dx/k,y+dy/k,r,...pointer,!e.altKey)
- drag.why=result.why;pos[i]=result.p;$('canvas').classList.add('moving')
+ drag.why=result.why;pos=layoutWithMove(before,i,result.p);$('canvas').classList.add('moving')
  paint()
- let t=$('moveinfo'),warning=problems[i]?.[0];t.classList.toggle('blocked',!!drag.why);t.classList.toggle('warning',!drag.why&&!!warning)
+ let t=$('moveinfo'),red=problems[i]?.[0],yellow=cautions[i]?.[0],warning=red||yellow;t.classList.toggle('blocked',!!drag.why);t.classList.toggle('warning',!drag.why&&!!red);t.classList.toggle('caution',!drag.why&&!red&&!!yellow)
  t.textContent=drag.why?drag.why+' · 放手返回原位':warning?warning+' · 仍可放置':eq[i].name+'　'+(out(i,pos[i])?'舖外暫放':('X '+pos[i][0]+'　Y '+pos[i][1]+' mm'));t.hidden=false
 })
 function finish(e){if(!touch.has(e.pointerId))return;touch.delete(e.pointerId);
@@ -867,7 +918,7 @@ function switchPlan(n){idx=n;plan=plans[n];pos=plan.pos;drain=plan.drain.slice()
 function option(ac,ic,txt,desc='',cl=''){return button(ac,ic,'<span>'+esc(txt)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>','option '+cl,esc(txt))}
 function confirmation(title,txt,act){pop(title,'<p>'+esc(txt)+'</p><div class="actions">'+button('close','','取消')+button(act,'',title,'pri')+'</div>')}
 function planMenu(){
- pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===compareName?'17 組比較（上半區仍不可用）· ':t.name===packedName?'全部八部爐具 · 中央供電待確認 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(accessTrialNames.has(t.name)?' · '+accessReview(t).length+' 組操作位未通過':''),i===idx?'on':'')).join('')+
+ pop('我的方案',plans.map((t,i)=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,(t.reference?'固定基準 · ':t.name===perimeterName?'四門櫃需確認冷藏／冷凍 · ':t.name===compareName?'17 組比較（上半區仍不可用）· ':t.name===packedName?'全部八部爐具 · 中央供電待確認 · ':'')+'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(accessTrialNames.has(t.name)?' · '+accessReview(t).length+' 組操作位未通過':'')+(Object.keys(cautionReview(t.pos)).length?' · '+Object.keys(cautionReview(t.pos)).length+' 組黃色提醒':''),i===idx?'on':'')).join('')+
  '<hr>'+option('create','plus','新增方案','預設使用原圖 19 組設備位置')+option('duplicate','copy',plan.reference?'複製原圖':'複製目前方案')+(plan.reference?'':option('rename','edit','重新命名')+(plans.length>1?option('del','remove','刪除目前方案','','warn'):'')))
 }
 function newPlan(mode){
@@ -915,16 +966,16 @@ function adjustment(){
 
  let e=eq[sel],[x,y,r]=pos[sel],draft=[x,y,r]
  pop(e.name,'<p>原尺寸　'+[e.w,e.h,e.height].filter(Boolean).map(fmt).join(' × ')+' mm'+(e.upper?'<br>'+e.upper+'　'+e.ud.map(fmt).join(' × ')+' mm<br>上層配件跟主設備一同移動。':'')+'</p><form id="adj"><div class="fields"><label>X 向右（mm）<input id="xm" inputmode="numeric" type="number" min="0" required step="1" value="'+x+'"></label><label>Y 向下（mm）<input id="ym" inputmode="numeric" type="number" required min="0" step="1" value="'+y+'"></label></div><p>由原舖面線及上方牆面量至設備左上角。直牆廚房面 X = 5,380 mm。<br>目前試擺離牆預留 '+plan.gaps[sel]+' mm。</p><div class="row"><label>方向 <select id="ang">'+[0,1,2,3].map(i=>'<option value="'+i+'" '+(r===i?'selected':'')+'>'+i*90+'°</option>').join('')+'</select></label><span class="fill"></span><select aria-label="微調幅度" id="inc">'+[1,5,10,25,50,100].map(i=>'<option '+(i===step?'selected':'')+' value="'+i+'">'+i+' mm</option>').join('')+'</select></div><div class="keygrid">'+['上','左','下','右'].map((t,i)=>'<button type="button" data-shift="'+i+'">'+t+'</button>').join('')+'</div><p id="inspect"></p><div class="actions"><button type="button" data-act="close">取消</button><button type="submit" class="pri">套用位置</button></div></form>')
- const sync=()=>{let a=Number($('xm').value),b=Number($('ym').value),t=+$('ang').value;let [w,h]=dims(sel,t);$('xm').max=W-w;$('ym').max=H-h;draft=limit(sel,a,b,t);let cp=copy(pos);cp[sel]=draft;let issue=check(cp)[sel];$('adj').querySelector('button[type=submit]').disabled=!ready(sel,draft,cp,plan.gaps);$('inspect').textContent=((draft[0]!==a||draft[1]!==b)?'自動回彈至 X '+draft[0]+'、Y '+draft[1]+' mm。':'')+(issue?issue.join('、')+' · 仍可套用': '目前位置未見平面重疊');$('inspect').style.color=issue?'#ac3826':'#076859'}
+ const sync=()=>{let a=Number($('xm').value),b=Number($('ym').value),t=+$('ang').value;let [w,h]=dims(sel,t);$('xm').max=W-w;$('ym').max=H-h;draft=limit(sel,a,b,t);let cp=layoutWithMove(pos,sel,draft);let issue=check(cp)[sel],caution=cautionReview(cp)[sel];$('adj').querySelector('button[type=submit]').disabled=!ready(sel,draft,cp,plan.gaps);$('inspect').textContent=((draft[0]!==a||draft[1]!==b)?'自動回彈至 X '+draft[0]+'、Y '+draft[1]+' mm。':'')+(issue?issue.join('、')+' · 仍可套用':caution?caution.join('、')+' · 仍可套用':'目前位置未見平面重疊');$('inspect').style.color=issue?'#ac3826':caution?'#90620d':'#076859'}
  $('adj').oninput=sync;sync()
  $('adj').querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>{let [dx,dy]=[[0,-1],[-1,0],[0,1],[1,0]][+b.dataset.shift],inc=+$('inc').value
  let [a,c]=limit(sel,draft[0]+dx*inc,draft[1]+dy*inc,draft[2]);$('xm').value=a;$('ym').value=c;sync()})
  $('adj').onsubmit=e=>{e.preventDefault();sync();modal.close();change(sel,draft);if(zoom>1.5)centerSelected()}
 }
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
-<h4>固定底圖</h4><p>舖面向內退 1,200 mm，後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,300 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
-<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>三個方案（兩張工作枱均暫放舖外）</h4><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
-<h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（退入範圍、門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
+<h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
+<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>三個方案（兩張工作枱均暫放舖外）</h4><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
+<h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
 function exportMenu(){
  pop('匯出方案','<p>'+esc(plan.name)+'<br>'+summary()+'</p>'+
@@ -939,13 +990,13 @@ function exportMenu(){
   let file=e.target.files[0];if(!file)return
   try{if(file.size>40000)throw Error();let p=JSON.parse(await file.text());if(p.name===referenceName)p.name=uniqueName('原圖副本',plans);if(!['3A-P07.1','3A-S2','3A-S3','3A-S4','3A-S5','3A-S6','3A-S7','3A-S8'].includes(p.version))throw Error();plans.push(p.version==='3A-S5'?restoreParked(p):['3A-S4','3A-S6','3A-S7','3A-S8'].includes(p.version)?readPlan(p):freePlan(p));switchPlan(plans.length-1);tell('已加入新方案 · 舖外暫放 '+totals(pos).yard+' 組')}catch{pop('未能匯入','<p>請選擇由此試擺室匯出的 JSON 配置檔。</p>')}}
 }
-function summary(){let {n,yard,off}=totals(pos);return '舖內 '+n+' 組　｜　舖外 '+yard+' 組　｜　待擺 '+off+' 組　｜　'+Object.keys(problems).length+' 組有衝突'}
+function summary(){let {n,yard,off}=totals(pos);return '舖內 '+n+' 組　｜　舖外 '+yard+' 組　｜　待擺 '+off+' 組　｜　'+Object.keys(problems).length+' 組有衝突 · '+Object.keys(cautions).length+' 組黃色提醒'}
 function excluded(){return eq.filter(e=>!pos[e.i]||out(e.i,pos[e.i])).map(e=>(pos[e.i]?'舖外 · ':'待擺 · ')+e.name)}
 function overview(){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-470 -520 8510 4350" width="3200" height="1636" style="height:auto">'+svgContent(-1,internal(pos),problems,true,false)+'</svg>'}
 function doPrint(){
  let unplaced=excluded()
  $('print').innerHTML='<h2>景隆街 5 號地下 3A 舖　 /　'+esc(plan.name)+'</h2>'+overview()+'<p>'+summary()+'　單位 mm · 門位及門闊為估算，牆厚暫按 75 mm。離牆預留屬試擺值，須按型號核實。</p><p>'+esc(drainOffsetText())+' 施工前須覆尺。</p><p>未入舖　'+(unplaced.join('、')||'無')+'</p><div class="sheet"><h2>設備清單　/　'+esc(plan.name)+'</h2><p>尺寸以毫米計。X、Y 由原圖左上角量至設備左上角，向右及向下為正。上層配件隨主設備移動。</p><table><thead><tr><th>名稱</th><th>原尺寸（寬 × 深）</th><th>離牆預留</th><th>X</th><th>Y</th><th>方向</th><th>擺位提示</th></tr></thead><tbody>'+eq.map((e,i)=>{
- const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.upper?'<br>'+e.upper:'')+'</td><td>'+e.w+' × '+e.h+(e.upper?'<br>'+e.ud.slice(0,2).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':problems[i]?.join('、')||'已放')+'</td></tr>'
+ const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.upper?'<br>'+e.upper:'')+'</td><td>'+e.w+' × '+e.h+(e.upper?'<br>'+e.ud.slice(0,2).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':[...(problems[i]||[]),...(cautions[i]||[])].join('、')||'已放')+'</td></tr>'
  }).join('')+'</tbody></table></div>'
  modal.close();window.print()
 }
@@ -993,7 +1044,7 @@ function handle(a){
  case 'reset':confirmation('重設方案','回到這個方案的起始擺位。可用復原返回目前狀態。','reallyreset');break
  case 'reallyreset':{let before=pos,old=plan.gaps,oldDrain=drain.slice();pos=copy(plan.start);plan.gaps=plan.startGaps.slice();drain=plan.startDrain.slice();drainSelected=false;sel=-1;tab='all';modal.close();fit();commit(before,old,oldDrain);break}
  case 'equipment':side('all');$('side').classList.add('open');$('shade').hidden=false;break
- case 'issues':if(Object.keys(problems).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。若屬三個建議方案，亦已按 600 mm 活動包絡試算主廚房設備操作面可達性（假設去水槽有可步行蓋板及櫃門關閉）。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>中央電器供電、設備承托、散熱、實際通道及去水位置要現場確認。試算並非 WR1 或牌照驗證。</p>'+button('pending','box','查看待擺設備','soft'));break
+ case 'issues':if(Object.keys(problems).length||Object.keys(cautions).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。若屬三個建議方案，亦已按 600 mm 活動包絡試算主廚房設備操作面可達性（假設去水槽有可步行蓋板及櫃門關閉）。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>中央電器供電、設備承托、散熱、實際通道及去水位置要現場確認。試算並非 WR1 或牌照驗證。</p>'+button('pending','box','查看待擺設備','soft'));break
  case 'pending':modal.close();side('off');break
  case 'hide':hideSide();break
  case 'help':showHelp();break
