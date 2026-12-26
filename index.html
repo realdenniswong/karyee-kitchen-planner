@@ -781,18 +781,18 @@ function change(i,p){
  if(plan.reference){tell('原圖已鎖定，請先新增試擺方案。');return}
  if(p&&!ready(i,p,pos,plan.gaps)){tell('位置受阻，請揀另一個位置。');return}
  let before=copy(pos);pos=layoutWithMove(before,i,p);drainSelected=false;sel=p?i:-1;commit(before)
- if(p)reveal(i)
+ // Keep the current viewport when equipment is moved or rotated.
 }
 function choose(i,scroll=false){drainSelected=false;sel=i;render();if(scroll&&!mob()&&i>=0){let item=document.querySelector('[data-row="'+i+'"]');if(item)item.scrollIntoView({block:'nearest'})}}
 function stage(){
  if(!pos[sel])return
  if(out(sel,pos[sel])){add(sel);return}
- change(sel,freeOutside(sel,pos[sel][2],pos));fit()
+ change(sel,freeOutside(sel,pos[sel][2],pos))
 }
 function rotate(){if(!pos[sel])return;
  if(out(sel,pos[sel])){
   let [x,y,w,h]=box(sel,pos[sel]),r=(pos[sel][2]+1)%4
-  change(sel,around(sel,x+(w-h)/2,y+(h-w)/2,r));fit();return
+  change(sel,around(sel,x+(w-h)/2,y+(h-w)/2,r));return
  }
 let [x,y,w,h]=box(sel,pos[sel]);change(sel,limit(sel,x+(w-h)/2,y+(h-w)/2,(pos[sel][2]+1)%4))}
 function nudge(mx,my){if(!pos[sel])return;let [x,y,r]=pos[sel];change(sel,out(sel,pos[sel])?around(sel,x+mx,y+my,r):limit(sel,x+mx,y+my,r))}
@@ -866,11 +866,8 @@ function endDrag(cancel=false){
   pos=d.before;plan.pos=pos;render()
   if(!cancel)tell(d.why+'，已返回原位。')
  }else{
+  // Dropping equipment must not change zoom or pan, even when it crosses the shop boundary.
   commit(d.before)
-  if(d.moved){
-   if(out(d.i,pos[d.i])!==out(d.i,d.before[d.i])&&zoom===1)fit()
-   reveal(d.i)
-  }
  }
 }
 svg.addEventListener('pointerdown',e=>{
@@ -913,7 +910,7 @@ for(let ev of ['pointerup','pointercancel','lostpointercapture'])svg.addEventLis
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(clamp(-e.deltaY*.002,-.35,.35)),e.clientX,e.clientY)},{passive:false})
 svg.addEventListener('contextmenu',e=>e.preventDefault())
 svg.addEventListener('dblclick',e=>{if(!e.target.closest('[data-dev],[data-drain]'))zoomBy(1.5,...pxy(e))})
-function historyStep(from,to){if(plan.reference||!from.length)return;to.push({pos:copy(pos),gaps:plan.gaps.slice(),drain:drain.slice()});let prev=from.pop();pos=prev.pos;plan.gaps=prev.gaps;drain=readDrain(prev.drain);if(!pos[sel])sel=-1;save();render();if(zoom===1)fit();else if(sel>=0)reveal(sel)}
+function historyStep(from,to){if(plan.reference||!from.length)return;to.push({pos:copy(pos),gaps:plan.gaps.slice(),drain:drain.slice()});let prev=from.pop();pos=prev.pos;plan.gaps=prev.gaps;drain=readDrain(prev.drain);if(!pos[sel])sel=-1;save();render()}
 function switchPlan(n){idx=n;plan=plans[n];pos=plan.pos;drain=plan.drain.slice();drainSelected=false;sel=-1;undo=[];redo=[];tab='all';modal.close();save();render();fit()}
 function option(ac,ic,txt,desc='',cl=''){return button(ac,ic,'<span>'+esc(txt)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>','option '+cl,esc(txt))}
 function confirmation(title,txt,act){pop(title,'<p>'+esc(txt)+'</p><div class="actions">'+button('close','','取消')+button(act,'',title,'pri')+'</div>')}
@@ -942,7 +939,7 @@ function editGaps(single=false){
   e.preventDefault();let old=plan.gaps,prev=copy(pos),newg=old.slice()
   fields.forEach(f=>newg[f.dataset.space]=+f.value)
   plan.gaps=newg;pos=readLayout(pos.map((p,i)=>!p||out(i,p)||old[i]===newg[i]?p:limit(i,...p)),newg);let count=pos.filter((p,i)=>p&&JSON.stringify(prev[i])!==JSON.stringify(p)).length
-  modal.close();commit(prev,old);if(zoom>1.5&&sel>=0)centerSelected();else fit()
+  modal.close();commit(prev,old)
   tell(count?'已調整 '+count+' 組位置，受阻設備會暫放舖外':'已套用離牆預留')
  }
 }
@@ -970,9 +967,9 @@ function adjustment(){
  $('adj').oninput=sync;sync()
  $('adj').querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>{let [dx,dy]=[[0,-1],[-1,0],[0,1],[1,0]][+b.dataset.shift],inc=+$('inc').value
  let [a,c]=limit(sel,draft[0]+dx*inc,draft[1]+dy*inc,draft[2]);$('xm').value=a;$('ym').value=c;sync()})
- $('adj').onsubmit=e=>{e.preventDefault();sync();modal.close();change(sel,draft);if(zoom>1.5)centerSelected()}
+ $('adj').onsubmit=e=>{e.preventDefault();sync();modal.close();change(sel,draft)}
 }
-function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
+function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
 <h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>三個方案（兩張工作枱均暫放舖外）</h4><p>「建議方案｜上下牆供電」保留 11 組，煮食、麵食及冷藏設備沿上下牆放置，中央較寬敞。四門雪櫃能否兼顧冷藏及冷凍仍需確認。</p><p>「對照方案｜只減兩張工作枱」保留其餘 17 組，中央加入冷藏平台及展示櫃，但上半區櫃門及操作面仍有衝突。呢個只供比較，唔係建議施工排位。</p><p>「密集方案｜中央設備島」保留 15 組：全部八部爐具、三部麵食機、四門雪櫃、平台冷凍雪櫃、保溫枱連售飯枱玻璃罩及雙星盆枱。中央冷凍平台及湯粉爐島之右側通道約 630 mm，左側約 600 mm，島上、下方主要間距約 645、740 mm。兩張工作枱及兩部額外冷藏／展示櫃在舖外畫板。密集及對照版去水槽下移 390 mm，實際渠位及中央電器走線、隔熱、散熱、接線須現場確認。枱式電器仍需合適承托；不能假設可以直接放地面。所有方案尺寸及原圖不變。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>對照店主原圖</h4><p>「原圖試擺」係已鎖定嘅基準圖，原有 19 組設備擺位及提示全部保留。新增方案預設由呢 19 組設備嘅標準位置開始；仍可選用空白底圖。原 PDF 可按「原圖」查閱。所有方案共用相同設備尺寸。清單長闊以設備原方向顯示。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存及原圖試擺嘅擺位保留不變，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
@@ -1030,7 +1027,7 @@ function handle(a){
  if(a.startsWith('tab-'))return side(a.slice(4))
  if(a.startsWith('plan-'))return switchPlan(+a.slice(5))
  if(a.startsWith('pick-')){
- let i=+a.slice(5);hideSide();if(!pos[i])add(i);else choose(i);
+ let i=+a.slice(5);hideSide();if(!pos[i]){add(i);return}else choose(i);
  if(zoom>1.05||svg.clientWidth<600){if(zoom<1.65)zoom=1.65;centerSelected()}else reveal(i)
  return}
  if(a.startsWith('step-')){step=Number(a.slice(5));magnetic=$('edge').checked;save();modal.close();render();return}
@@ -1042,7 +1039,7 @@ function handle(a){
  case 'del':confirmation('刪除方案','確定刪除「'+plan.name+'」？刪除後無法復原。','reallydel');break
  case 'reallydel':if(plans.length>1){plans.splice(idx,1);switchPlan(0)}break
  case 'reset':confirmation('重設方案','回到這個方案的起始擺位。可用復原返回目前狀態。','reallyreset');break
- case 'reallyreset':{let before=pos,old=plan.gaps,oldDrain=drain.slice();pos=copy(plan.start);plan.gaps=plan.startGaps.slice();drain=plan.startDrain.slice();drainSelected=false;sel=-1;tab='all';modal.close();fit();commit(before,old,oldDrain);break}
+ case 'reallyreset':{let before=pos,old=plan.gaps,oldDrain=drain.slice();pos=copy(plan.start);plan.gaps=plan.startGaps.slice();drain=plan.startDrain.slice();drainSelected=false;sel=-1;tab='all';modal.close();commit(before,old,oldDrain);break}
  case 'equipment':side('all');$('side').classList.add('open');$('shade').hidden=false;break
  case 'issues':if(Object.keys(problems).length||Object.keys(cautions).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。若屬三個建議方案，亦已按 600 mm 活動包絡試算主廚房設備操作面可達性（假設去水槽有可步行蓋板及櫃門關閉）。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>中央電器供電、設備承托、散熱、實際通道及去水位置要現場確認。試算並非 WR1 或牌照驗證。</p>'+button('pending','box','查看待擺設備','soft'));break
  case 'pending':modal.close();side('off');break
