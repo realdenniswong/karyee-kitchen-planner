@@ -435,18 +435,32 @@ function withPendingFreezers(t){
  if(!t.machine||t.pos.length!==machineStock.length)return t;
  return readPlan({...t,island:'pair',pos:[...t.pos,null,null],start:[...t.start,null,null]});
 }
-let plans=[initial?readPlan(initial):withPendingFreezers(icePlan())];
-let idx=0,step=1,dimensions=true,magnetic=true;
+// Shared layout published by the owner so every visitor can find it, not only
+// the browser that originally saved it. One central freezer placed, one pending.
+const copyName='手繪方案｜雙冰櫃＋餃子機 副本';
+function sharedCopyPlan(){
+ return readPlan({name:copyName,pos:[[30,340,0],[0,2840,2],[500,2740,2],[900,2940,2],[1300,2740,2],[1730,2890,2],[2180,2890,2],[2630,2890,2],[1515,3990,0],[3220,1390,2],[3825,1550,2],[2170,3990,0],[780,0,0],[0,2740,2],[3680,0,3],[1225,990,3],[4080,2740,2],[3455,3990,0],[5040,3990,0],[3080,2840,2],[2420,1425,0],null],gaps:Array(22).fill(0),drain:[2275,2345,2500,152.4],island:'pair',machine:true,sizes:{12:[2900,600,800],13:[3080,600,800],16:[1300,600,650],20:[800,600,800],21:[800,600,800]}})
+}
+let plans=initial?[readPlan(initial)]:[sharedCopyPlan(),withPendingFreezers(icePlan())];
+let idx=0,step=1,dimensions=true,magnetic=true,builtinCopyAdded=!!initial;
 try{
  const saved=JSON.parse(localStorage.getItem(KEY));
  const previous=!saved&&!initial?JSON.parse(localStorage.getItem('kitchen3a-yard-v7-main')):null;
  if(saved?.plans?.length){
   plans=saved.plans.map(t=>readPlan(t));
   idx=clamp(saved.idx,0,plans.length-1);
+  builtinCopyAdded=saved.builtinCopyAdded===true;
+  if(!builtinCopyAdded){
+   // Existing visitors keep their current plan selected; the shared copy is
+   // added to their plan list once so they can find it too.
+   if(!plans.some(t=>t.name===copyName))plans.push(sharedCopyPlan());
+   builtinCopyAdded=true;
+  }
  }else if(!initial){
   // Leave the previous collection in its old key and bring over only the requested layout.
   const ice=previous?.plans?.find(t=>t.name===iceName&&t.machine&&!t.island);
-  if(ice)plans=[withPendingFreezers(readPlan(ice))];
+  if(ice)plans=[sharedCopyPlan(),withPendingFreezers(readPlan(ice))];
+  builtinCopyAdded=true;
  }
  const prefs=saved||previous;
  if(prefs){
@@ -457,7 +471,7 @@ try{
 }catch{}
 let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},cautions={},zoom=1,pan={x:0,y:0},viewport,focus=false,passages=false;
 eq=catalog(plan);drain=plan.drain.slice();
-function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic}))}catch{ok=false}
+function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic,builtinCopyAdded}))}catch{ok=false}
 $('saved').innerHTML=icon(ok?'cloud':'warn')+(ok?'已儲存於本機':'請匯出備份')}
 function commit(before,previousGaps=plan.gaps,previousDrain=drain,previousSizes=plan.sizes){if(!same(previousSizes,plan.sizes)||!same(before,pos)||!same(previousGaps,plan.gaps)||!same(previousDrain,drain)){undo.push({sizes:previousSizes,pos:before,gaps:previousGaps.slice(),drain:previousDrain.slice()});if(undo.length>100)undo.shift();redo=[];save()}render()}
 function mapPoint(i,p,u,v){let [x,y,r]=p,{w,h}=eq[i];return [[x+u,y+v],[x+h-v,y+u],[x+w-u,y+h-v],[x+v,y+w-u]][r]}
