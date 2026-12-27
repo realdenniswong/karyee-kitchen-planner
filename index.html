@@ -107,7 +107,7 @@ const islandPair=['左','右'].map((side,index)=>({
  i:20+index,name:'中央冰櫃（'+side+'開口）',short:'冰櫃'+side,w:900,h:600,height:800,c:2,k:'freezer'
 }));
 const rowPair=['上','下'].map((side,index)=>({
- ...islandPair[index],name:'中央冰櫃（向'+side+'方趟門）',short:'冰櫃（'+side+'）',w:850,sliding:true
+ ...islandPair[index],name:'中央冰櫃（'+side+'櫃）',short:'冰櫃（'+side+'）',w:850
 }));
 const stock=[...machineStock,...islandPair];
 const rowStock=[...machineStock,...rowPair];
