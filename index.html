@@ -43,6 +43,7 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 #moveinfo .nearby{background:#6b35ad;color:white;border-radius:4px;padding:1px 6px;margin:2px auto;width:fit-content}
 #moveinfo strong{display:block;font-weight:650}
 @media(max-width:480px){#canvas.moving #moveinfo{font-size:12px;line-height:17px;padding:5px 7px}}
+#passages{background:#fff3d6;color:#7a5410}.band{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}.pass-table td:last-child,.pass-table th:last-child{width:34%}.pass-table .sub{color:#64767c;font-size:12px}@media(max-width:700px){.bar #passages{padding:5px 7px;font-size:13px}.bar #passages .ico{display:none}}
 #distances .fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #distances label span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#075e68}
 #distances label:nth-child(n+5) span{color:#6b35ad}
@@ -56,7 +57,7 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 <div class="shell"><main class="work"><div class="bar"><button data-act="equipment" data-ic="box" class="mobile icoBtn" style="display:none" title="設備" id="focuslist"></button>
 <button id="planbtn" data-act="plans" aria-label="切換方案"></button><div class="sep"></div>
 <button class="icoBtn" id="undo" data-act="undo" data-ic="undo" title="復原"></button><button class="icoBtn" id="redo" data-act="redo" data-ic="redo" title="重做"></button><button class="icoBtn" data-act="reset" data-ic="reset" title="重設方案"></button>
-<div class="fill"></div><button data-act="clearances" data-ic="gap" id="clearances" title="離牆預留設定"><span>離牆</span></button><button data-act="dims" data-ic="ruler" title="顯示尺寸" id="dims"><span class="txt">尺寸</span></button><button data-act="snap" data-ic="magnet" id="snap" title="吸附設定"><span class="txt" id="snapval"></span></button><div class="sep"></div><button data-act="original" data-ic="file" title="店主原圖"><span class="txt">原圖</span></button><button class="icoBtn" data-act="help" data-ic="help" title="使用說明"></button></div>
+<div class="fill"></div><button data-act="clearances" data-ic="gap" id="clearances" title="離牆預留設定"><span>離牆</span></button><button data-act="passages" data-ic="gap" id="passages" title="通道檢查（開關圖上高亮）"><span>通道</span></button><button data-act="dims" data-ic="ruler" title="顯示尺寸" id="dims"><span class="txt">尺寸</span></button><button data-act="snap" data-ic="magnet" id="snap" title="吸附設定"><span class="txt" id="snapval"></span></button><div class="sep"></div><button data-act="original" data-ic="file" title="店主原圖"><span class="txt">原圖</span></button><button class="icoBtn" data-act="help" data-ic="help" title="使用說明"></button></div>
 <div id="canvas">
 <svg id="svg" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="廚房平面圖，拖動設備試擺"></svg>
 <div id="flag"></div><button id="issues" data-act="issues"></button>
@@ -454,7 +455,7 @@ try{
   magnetic=prefs.magnetic!==false;
  }
 }catch{}
-let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},cautions={},zoom=1,pan={x:0,y:0},viewport,focus=false;
+let plan=plans[idx],pos=plan.pos,sel=-1,drainSelected=false,tab='all',undo=[],redo=[],problems={},cautions={},zoom=1,pan={x:0,y:0},viewport,focus=false,passages=false;
 eq=catalog(plan);drain=plan.drain.slice();
 function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStorage.setItem(KEY,JSON.stringify({plans,idx,step,dimensions,magnetic}))}catch{ok=false}
 $('saved').innerHTML=icon(ok?'cloud':'warn')+(ok?'已儲存於本機':'請匯出備份')}
@@ -478,6 +479,75 @@ function swings(i,p){
 }
 function sector(b,[x,y,s,t,r]){let [a,k,w,h]=b,dx=(a-x)*s,dy=(k-y)*t,dx2=(a+w-x)*s,dy2=(k+h-y)*t
  return Math.max(dx,dx2)>0&&Math.max(dy,dy2)>0&&Math.hypot(Math.max(0,Math.min(dx,dx2)),Math.max(0,Math.min(dy,dy2)))<r-.01}
+// Preliminary planning bands only (not statutory compliance): red <600, orange 600-749, yellow 750-899, green >=900 mm.
+function clearanceBand(gap){
+ return gap<600?['紅','#c0392b']:gap<750?['橙','#d35400']:gap<900?['黃','#9a7b0a']:['綠','#1e8449']
+}
+function inSwing(px,py,[x,y,s,t,r],margin=1){
+ const dx=(px-x)*s,dy=(py-y)*t;
+ return dx>margin&&dy>margin&&Math.hypot(dx,dy)<r-margin
+}
+// Two quarter-disc door sweeps overlap if a sampled point of one sweep lies strictly inside the other.
+// Boundary-only contact is not counted. Bounding-square and centre-distance checks keep this cheap while dragging.
+function arcsOverlap(a,b){
+ const [ax,ay,as,at,ar]=a,[bx,by,bs,bt,br]=b;
+ if(Math.hypot(ax-bx,ay-by)>=ar+br)return false;
+ const points=([x,y,s,t,r])=>{
+  const pts=[[x,y]];
+  for(let deg=0;deg<=90;deg+=2){
+   const rad=deg*Math.PI/180;
+   pts.push([x+s*r*Math.cos(rad),y+t*r*Math.sin(rad)]);
+   pts.push([x+s*r*deg/90,y],[x,y+t*r*deg/90]);
+  }
+  return pts
+ };
+ return points(a).some(([x,y])=>inSwing(x,y,b))||points(b).some(([x,y])=>inSwing(x,y,a))
+}
+function doorLabel(e,j){
+ return e.bays?'第'+(Math.floor(j/2)+1)+'格'+(j%2?'右':'左')+'門':'第'+(j+1)+'扇門'
+}
+// Per-door front clearance: only obstructions overlapping that door's own length segment count,
+// so a table blocking part of a long freezer no longer makes the whole front look blocked (or clear).
+// The drain channel is excluded (door bottom is assumed above floor level); the ramp is included.
+function doorFront(i,ps=pos){
+ const p=ps[i],e=eq[i],count=doorCount(e);
+ if(!p||out(i,p)||!count||e.sliding)return [];
+ const leaf=e.w/count,links=stackLinks(ps);
+ const ex=[[1,0],[0,1],[-1,0],[0,-1]][p[2]],ey=[[0,1],[-1,0],[0,-1],[1,0]][p[2]];
+ const [ox,oy]=mapPoint(i,p,0,0);
+ const localBox=b=>{
+  const pts=[[b[0],b[1]],[b[0]+b[2],b[1]],[b[0],b[1]+b[3]],[b[0]+b[2],b[1]+b[3]]]
+   .map(([x,y])=>[(x-ox)*ex[0]+(y-oy)*ex[1],(x-ox)*ey[0]+(y-oy)*ey[1]]);
+  return [Math.min(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[1]))]
+ };
+ const obstacles=[];
+ ps.forEach((q,j)=>{
+  if(j!==i&&q&&!out(j,q)&&links[j]!==i&&links[i]!==j)obstacles.push([eq[j].name,box(j,q)])
+ });
+ obstacles.push(['斜坡',ramp]);
+ for(const b of [...blocks,frontNotch,[-3000,-3000,10760,3000],[-3000,H,10760,3000],[-3000,0,3000,H],[W,0,3000,H]])
+  obstacles.push(['牆身／固定範圍',b]);
+ const arcs=swings(i,p);
+ return Array.from({length:count},(_,j)=>{
+  let gap=Infinity,blocker='';
+  for(const [name,b] of obstacles){
+   const [lx,ly,rx,ry]=localBox(b);
+   if(Math.min(rx,(j+1)*leaf)-Math.max(lx,j*leaf)<=.5)continue;
+   if(ry<=e.h+.5)continue;
+   const g=ly-e.h;
+   if(g<gap){gap=g;blocker=name}
+  }
+  return {j,leaf,gap,remaining:gap-leaf,blocker,blocked:obstacles.some(([,b])=>sector(b,arcs[j]))}
+ })
+}
+function worstDoor(i,ps=pos){
+ const doors=doorFront(i,ps);
+ if(!doors.length)return null;
+ // A corner obstruction can make the straight projection look negative while the arc clears it;
+ // when any door arc actually hits something, report the worst of those doors.
+ const blocked=doors.filter(d=>d.blocked),pool=blocked.length?blocked:doors;
+ return pool.reduce((a,b)=>b.remaining<a.remaining?b:a)
+}
 // Only worktables and low platform refrigerators are modeled as supporting surfaces.
 function contained(inner,outer){
  const [x,y,w,h]=inner,[a,b,u,v]=outer;return x>=a&&y>=b&&x+w<=a+u&&y+h<=b+v;
@@ -516,7 +586,7 @@ function layoutWithMove(before,i,p){
  return next;
 }
 function check(ps=pos,gaps=plan.gaps,includeYard=true,channel=drain,withRamp=true){
- let list={},links=stackLinks(ps),boxes=ps.map((p,i)=>p&&(includeYard||!out(i,p))?box(i,p):null);
+ let list={},links=stackLinks(ps),boxes=ps.map((p,i)=>p&&(includeYard||!out(i,p))?box(i,p):null),allArcs=ps.map((p,i)=>p&&!out(i,p)?swings(i,p):[]);
  const add=(i,msg)=>{let a=list[i]??=[];if(!a.includes(msg))a.push(msg)}
  boxes.forEach((b,i)=>{if(!b)return;
  if(out(i,ps[i])){
@@ -530,11 +600,12 @@ function check(ps=pos,gaps=plan.gaps,includeYard=true,channel=drain,withRamp=tru
  if(overlaps(b,channel))add(i,'遮住去水槽')
  if(overlaps(b,approach))add(i,'接近間牆門，請核對出入空間')
  if(doorZones.some(a=>overlaps(a,b)))add(i,'佔用門口或通道')
- let arcs=swings(i,ps[i]);
+ let arcs=allArcs[i];
  if(arcs.some(s=>[...walls,...doorZones,[6800,1730,960,1610],...outside,[-3000,0,3000,3340],frontNotch,[0,-3000,7760,3000],[0,3340,7760,3000]].some(a=>sector(a,s))))add(i,'櫃門開合受阻')
  boxes.forEach((a,j)=>{if(i===j||!a||out(j,ps[j])||links[i]===j||links[j]===i)return
  if(overlaps(b,a))add(i,'與'+eq[j].name+'重疊')
  else if(arcs.some(s=>sector(a,s))){add(i,'櫃門受'+eq[j].name+'阻擋');add(j,'擋住'+eq[i].name+'開門')}
+ if(arcs.length&&allArcs[j].length&&arcs.some(s=>allArcs[j].some(t=>arcsOverlap(s,t)))){add(i,'櫃門與'+eq[j].name+'開門範圍重疊');add(j,'櫃門與'+eq[i].name+'開門範圍重疊')}
  })
  });return list
 }
@@ -580,9 +651,9 @@ function operatingAccess(ps){
  return bad;
 }
 
-const accessTrialNames=new Set([iceName]);
+// Run the 600 mm operating-access trial for every dumpling-machine plan, including copies and imports.
 function accessReview(t){
- return accessTrialNames.has(t.name)?operatingAccess(t.pos):[];
+ return t.machine?operatingAccess(t.pos):[];
 }
 const outline="M0 3340V340H680V0H5380V610H5840V430H6660V1730H7760V3340Z"
 function path(d,c,w,extra=''){return `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" ${extra}/>`}
@@ -629,9 +700,16 @@ function equipmentDrawing(e,tiny=false){
 }
 
 function transform(e,p){let [x,y,r]=p;return `translate(${x} ${y}) translate(${[0,e.h,e.w,0][r]} ${[0,0,e.h,e.w][r]}) rotate(${r*90})`}
-function swingArt(i,p){
- let h=eq[i].h
- return `<g transform="${transform(eq[i],p)}" opacity=".74">`+swings(i,p).map(([x,y,s,t,r,c,sign])=>path(`M${c} ${h}v${r}`,'#7395a7',10)+path(`M${c} ${h+r}a${r} ${r} 0 0 ${sign===1?0:1} ${sign*r} ${-r}`,'#7395a7',8,'stroke-dasharray="29 19"')).join('')+'</g>'
+function swingArt(i,p,ps=pos){
+ let h=eq[i].h,links=stackLinks(ps),arcCache=new Map();
+ const arcsOf=j=>{if(!arcCache.has(j))arcCache.set(j,swings(j,ps[j]));return arcCache.get(j)};
+ const fixed=[...walls,...doorZones,[6800,1730,960,1610],...outside,[-3000,0,3000,3340],frontNotch,[0,-3000,7760,3000],[0,3340,7760,3000]];
+ return `<g transform="${transform(eq[i],p)}" opacity=".74">`+swings(i,p).map(s=>{
+  const [x,y,sg,t,r,c,sign]=s;
+  const blocked=fixed.some(a=>sector(a,s))||ps.some((q,j)=>j!==i&&q&&!out(j,q)&&links[j]!==i&&links[i]!==j&&(sector(box(j,q),s)||arcsOf(j).some(u=>arcsOverlap(s,u))));
+  const col=blocked?'#c0392b':'#7395a7';
+  return path(`M${c} ${h}v${r}`,col,blocked?13:10)+path(`M${c} ${h+r}a${r} ${r} 0 0 ${sign===1?0:1} ${sign*r} ${-r}`,col,blocked?11:8,'stroke-dasharray="29 19"')
+ }).join('')+'</g>'
 }
 function device(i,p,selected=false,err=false,warn=false,parent){
  let e=eq[i],[x,y,w,h]=box(i,p),c=cats[e.c],r=p[2],mx=x+w/2,my=y+h/2;
@@ -845,11 +923,11 @@ function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
  const ids=ps.flatMap((p,i)=>p?[i]:[]);
  // Always paint the support underneath its mounted appliances, including when the support is selected.
  const ordered=ids.sort((a,b)=>(links[a]!==undefined?2:canSupport(a)?0:1)-(links[b]!==undefined?2:canSupport(b)?0:1)||Number(a===active)-Number(b===active));
- ps.forEach((p,i)=>{if(p&&!out(i,p)&&links[i]===undefined)s+=swingArt(i,p)});
+ ps.forEach((p,i)=>{if(p&&!out(i,p)&&links[i]===undefined)s+=swingArt(i,p,ps)});
  ordered.forEach(i=>{let p=ps[i];objs+=device(i,p,i===active,!!bad[i],!!yellow[i],links[i]);
   if(edit&&out(i,p)){let [x,y,w,h]=box(i,p);objs+=rec(x-26,y-26,w+52,h+52,'none',teal,10,20,'stroke-dasharray="30 24" pointer-events="none"')}
  });
- return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm&&(!edit||drainSelected),edit)} ${measurementArt(active,ps,dm,edit)}</g>`
+ return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm&&(!edit||drainSelected),edit)} ${measurementArt(active,ps,dm,edit)}${edit&&passages?passageArt(ps):''}</g>`
 }
 function badge(i){return `<i class="sq" style="color:${cats[i][2]};background:${cats[i][4]}"></i>`}
 $('legend').innerHTML=cats.map(([name],i)=>'<span>'+badge(i)+name.slice(0,2)+'</span>').join('')+'<span class="unit">單位 mm</span>'
@@ -904,20 +982,88 @@ function panel(){
  $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見衝突或提醒':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
 }
 function status(){
- const n=Object.keys(problems).length,m=Object.keys(cautions).length,reviewing=accessTrialNames.has(plan.name);
+ const n=Object.keys(problems).length,m=Object.keys(cautions).length,reviewing=!!plan.machine;
  $('issues').innerHTML=icon(n||m?'warn':'check')+(n?n+' 組衝突'+(m?' · '+m+' 組提醒':''):m?m+' 組黃色提醒':reviewing?'平面及通行試算通過':'設備未見重疊');
  $('issues').className=n?'danger':m?'caution':'';
  $('issues').title='查看紅色衝突及黃色提醒；試擺不代表可施工。';
 }
 function doorClearance(i){
- const e=eq[i],p=pos[i],wallsAtItem=wallGuides(i,p);
- if(!wallsAtItem)return '';
- const side=['下','左','上','右'][p[2]];
- const adjacent=equipmentGaps(i,pos)[side];
- const gap=Math.min(wallsAtItem[side].gap,adjacent?.gap??Infinity);
- const remaining=gap-e.w/doorCount(e);
- const estimate=remaining<0?'門深超出淨距約 '+fmtDrain(-remaining):'開門後約餘 '+fmtDrain(remaining);
- return '正面最窄 '+fmtDrain(gap)+' mm · '+estimate+' mm（按整排估算）';
+ const e=eq[i],worst=worstDoor(i);
+ if(!worst)return '';
+ const estimate=worst.remaining<0?(worst.blocked?'門深超出淨距 '+fmtDrain(-worst.remaining):'門弧可避開最近阻擋，投影餘位 '+fmtDrain(worst.remaining)):'開門後餘 '+fmtDrain(worst.remaining);
+ return '逐扇計最窄：'+doorLabel(e,worst.j)+'正面淨距 '+fmtDrain(worst.gap)+' mm · '+estimate+' mm'+(worst.blocker?'（'+worst.blocker+'）':'');
+}
+function passageArt(ps=pos){
+ let art='',labels='';
+ const halo='paint-order="stroke fill" stroke="white" stroke-width="26" stroke-linejoin="round"';
+ const dirs={'上':[0,-1],'下':[0,1],'左':[-1,0],'右':[1,0]};
+ for(const i of [20,21]){
+  const p=ps[i];
+  if(!p||out(i,p)||i>=eq.length)continue;
+  const guides=wallGuides(i,p),near=equipmentGaps(i,ps);
+  if(!guides)continue;
+  for(const side of ['上','下','左','右']){
+   const wall=guides[side],item=near[side];
+   const useItem=item&&item.gap<=wall.gap;
+   const gap=useItem?item.gap:wall.gap;
+   const sx=useItem?item.x:wall.x,sy=useItem?item.y:wall.y;
+   const [dx,dy]=dirs[side],ex=sx+dx*gap,ey=sy+dy*gap;
+   const [band,col]=clearanceBand(gap);
+   art+=line(sx,sy,ex,ey,'white',30)+line(sx,sy,ex,ey,col,15)+circle(sx,sy,24,col)+circle(ex,ey,24,col);
+   const mx=(sx+ex)/2+(dy?150:0),my=(sy+ey)/2+(dx?-95:0);
+   labels+=tx(mx,my,side+' '+fmtDrain(gap),104,col,760,halo);
+  }
+ }
+ for(const i of [12,13,20,21]){
+  const p=ps[i];
+  if(!p||out(i,p)||i>=eq.length)continue;
+  const worst=worstDoor(i,ps);
+  if(!worst)continue;
+  const [band,col]=clearanceBand(worst.remaining);
+  const [lx,ly]=mapPoint(i,p,(worst.j+.5)*worst.leaf,eq[i].h+worst.leaf+150);
+  labels+=tx(lx,ly,'開門後餘 '+fmtDrain(worst.remaining),92,col,730,halo);
+ }
+ return '<g id="passage-highlights" pointer-events="none" aria-label="中央冰櫃四邊通道淨距高亮">'+art+labels+'</g>'
+}
+function showPassages(){
+ const rows=[];
+ const row=(label,gap,sub='')=>{
+  const [band,col]=clearanceBand(gap);
+  rows.push('<tr><td>'+esc(label)+(sub?'<div class="sub">'+esc(sub)+'</div>':'')+'</td><td>'+fmtDrain(gap)+' mm</td><td><span class="band" style="background:'+col+'"></span>'+band+'</td></tr>')
+ };
+ const centrals=[20,21].filter(i=>pos[i]&&!out(i,pos[i])&&i<eq.length);
+ if(!centrals.length)rows.push('<tr><td>中央冰櫃未放入舖內<div class="sub">放入後再開通道檢查，唔會自動加第二部</div></td><td>—</td><td>—</td></tr>');
+ for(const i of centrals){
+  const guides=wallGuides(i,pos[i]),near=equipmentGaps(i,pos);
+  for(const side of ['上','下','左','右']){
+   const wall=guides?.[side],item=near[side];
+   if(!wall&&!item)continue;
+   const useItem=item&&(!wall||item.gap<=wall.gap);
+   row(eq[i].name+' · '+side+'邊通道',useItem?item.gap:wall.gap,useItem?'至'+eq[item.j].name:'至牆身／固定範圍');
+  }
+ }
+ for(const i of [12,13,20,21]){
+  if(!pos[i]||out(i,pos[i])||i>=eq.length)continue;
+  const worst=worstDoor(i);
+  if(worst)row(eq[i].name+' · 開門後餘位',worst.remaining,doorLabel(eq[i],worst.j)+'正面淨距 '+fmtDrain(worst.gap)+' mm，門闊／半徑 '+fmtDrain(worst.leaf)+' mm'+(worst.blocker?'，最近阻擋：'+worst.blocker:''));
+ }
+ for(const i of [15,9,10,19,16]){
+  if(!pos[i]||out(i,pos[i]))continue;
+  const side=['下','左','上','右'][pos[i][2]],guides=wallGuides(i,pos[i]),item=equipmentGaps(i,pos)[side];
+  if(!guides)continue;
+  const useItem=item&&item.gap<=guides[side].gap;
+  row(eq[i].name+' · 操作面淨距',useItem?item.gap:guides[side].gap,useItem?'至'+eq[item.j].name:'至牆身／固定範圍');
+ }
+ const arcHits=[];
+ for(let i=0;i<eq.length;i++)for(let j=i+1;j<eq.length;j++){
+  if(!pos[i]||!pos[j]||out(i,pos[i])||out(j,pos[j]))continue;
+  if(swings(i,pos[i]).some(s=>swings(j,pos[j]).some(t=>arcsOverlap(s,t))))arcHits.push(eq[i].name+' × '+eq[j].name);
+ }
+ const unreachable=plan.machine?operatingAccess(pos).map(i=>eq[i].name):[];
+ pop('通道檢查','<p>按目前儲存擺位即時計算，唔會移動任何設備。評級只係初步規劃門檻：紅 &lt;600、橙 600–749、黃 750–899、綠 ≥900 mm，唔係法定合規認證。圖上已高亮中央冰櫃四邊淨距；紅色門弧代表撞設備／固定範圍或與另一扇門開合範圍重疊。</p>'+
+ '<table class="dim-table pass-table"><thead><tr><th>位置</th><th>淨距</th><th>評級</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
+ '<p>對開門弧重疊：'+(arcHits.length?esc(arcHits.join('；')):'未見')+'。<br>600 mm 活動包絡試算未達操作面：'+(unreachable.length?esc(unreachable.join('、')):'未見')+'（假設去水槽有齊平可步行蓋板、櫃門關閉；退入區設備另有黃色提醒）。中央冰櫃門數按現有模型計，實際門數、把手同門鉸要核對型號。</p>'+
+ '<div class="actions">'+button('close','','關閉睇圖','pri')+'</div>',true)
 }
 function selection(){
  if(drainSelected){
@@ -929,12 +1075,12 @@ function selection(){
  let yes=sel>=0&&pos[sel];$('sel').hidden=!yes;$('hint').hidden=!!yes;
  if(!yes)return;
  let e=eq[sel],p=pos[sel],[w,h]=dims(sel,p[2]),parked=out(sel,p)
- $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°${e.bays?'<br>'+doorSpec(e):''}${e.bays&&!parked?'<br>'+doorClearance(sel):''}</small></div>`+
+ $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°${e.bays?'<br>'+doorSpec(e):''}${doorCount(e)&&!parked&&doorClearance(sel)?'<br>'+doorClearance(sel):''}</small></div>`+
  (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('resizeitem','','修改尺寸','soft')+button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','','位置 mm','soft','輸入位置及淨距（mm）')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')+(cautions[sel]?'<div id="cautionreason">'+cautions[sel].join('、')+'</div>':'')
 }
 function paint(){
  problems=check();cautions=cautionReview(pos);
- if(!drag&&accessTrialNames.has(plan.name))for(const i of operatingAccess(pos)){
+ if(!drag&&plan.machine)for(const i of operatingAccess(pos)){
   (problems[i]??=[]).push('操作面未見可達通道（600 mm 試算）')
  }
  if(drag?.why)problems[drag.i]=[drag.why];
@@ -944,9 +1090,10 @@ function render(){
  paint();selection();panel();$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  $('planbtn').innerHTML=icon(plan.reference?'lock':'layers')+'<span>'+esc(plan.name)+'</span>'+icon('chev')
  $('hint').innerHTML=icon(plan.reference?'lock':'move')+(plan.reference?'原圖已鎖定 · 新增方案開始試擺':'拖出舖外暫放 · 拖返入舖試擺')
- $('flag').innerHTML=icon('lock')+(plan.name===iceName?'選取設備 → 修改尺寸 · 冰櫃尺寸待覆核':'間牆及斜坡已鎖定 · 去水槽可移動')
+ $('flag').innerHTML=icon('lock')+(plan.machine?'選取設備 → 修改尺寸 · 冰櫃尺寸待覆核':'間牆及斜坡已鎖定 · 去水槽可移動')
  $('clearances').disabled=!!plan.reference
  document.querySelectorAll('[data-act="reset"]').forEach(b=>b.disabled=!!plan.reference)
+ $('passages').classList.toggle('on',passages);$('passages').setAttribute('aria-pressed',passages)
  $('dims').classList.toggle('on',dimensions);$('dims').setAttribute('aria-pressed',dimensions)
  $('snapval').textContent=magnetic?'吸附':'自由移動';$('snap').title='移動步距 '+step+' mm';$('snap').classList.toggle('on',magnetic)
 }
@@ -1110,7 +1257,7 @@ function switchPlan(n){idx=n;plan=plans[n];eq=catalog(plan);pos=plan.pos;drain=p
 function option(ac,ic,txt,desc='',cl=''){return button(ac,ic,'<span>'+esc(txt)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>','option '+cl,esc(txt))}
 function confirmation(title,txt,act){pop(title,'<p>'+esc(txt)+'</p><div class="actions">'+button('close','','取消')+button(act,'',title,'pri')+'</div>')}
 function planMenu(){
- pop('我的方案',plans.map((t,i)=>using(t,()=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(accessTrialNames.has(t.name)?' · '+accessReview(t).length+' 組操作位未通過':'')+(Object.keys(cautionReview(t.pos)).length?' · '+Object.keys(cautionReview(t.pos)).length+' 組黃色提醒':''),i===idx?'on':''))).join('')+
+ pop('我的方案',plans.map((t,i)=>using(t,()=>option('plan-'+i,t.reference?'lock':i===idx?'check':'layers',t.name,'舖內 '+totals(t.pos).n+' 組 · 舖外 '+totals(t.pos).yard+' 組 · '+Object.keys(check(t.pos,t.gaps,true,t.drain)).length+' 組平面衝突'+(t.machine?' · '+accessReview(t).length+' 組操作位未通過':'')+(Object.keys(cautionReview(t.pos)).length?' · '+Object.keys(cautionReview(t.pos)).length+' 組黃色提醒':''),i===idx?'on':''))).join('')+
  '<hr>'+option('create','plus','新增方案','預設使用原圖 19 組設備位置')+option('duplicate','copy',plan.reference?'複製原圖':'複製目前方案')+(plan.reference?'':option('rename','edit','重新命名')+(plans.length>1?option('del','remove','刪除目前方案','','warn'):'')))
 }
 function newPlan(mode){
@@ -1259,7 +1406,7 @@ function showDimensionList(){
 }
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>拖動時，四邊標尺顯示設備外邊至牆身內邊嘅最短直線距離（mm）。間牆門洞按間牆線計，左邊按原舖面或凹位計，距退入線另列。紫色標示上下左右各自正對嘅最近設備淨距，斜角唔計。同一組隨行嘅承托設備及上層器具除外。選取去水槽可查看相同標尺，點空白處收起。<br>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，選取後按「位置 mm」輸入座標、離牆距離或設備淨距。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>尺寸清單</h4><p>「尺寸」顯示固定外牆、去水槽及選取設備嘅標尺；設備清單旁「尺寸清單」載有原圖全部 23 個平面標尺及設備原尺寸。原設備排位間距只在原圖清單，唔會當成移位後嘅尺寸。* 代表原圖與試擺底圖對應尺寸有差異待覆尺。</p><h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
-<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>修改設備尺寸</h4><p>選取設備，再按「修改尺寸」。每個方案獨立儲存。雙冰櫃方案保留全部爐具，上下兩排冰櫃各分三格，每格兩扇掩門。開門半徑按櫃長除以六估算。正面餘位按整排最窄淨距減一扇門闊計，未計把手、操作人員及對面開門。上層設備須核對承重、隔熱及散熱。</p><h4>雙冰櫃＋餃子機</h4><p>兩部中央冰櫃各 850 × 600 mm，預設放在「設備清單」嘅「待擺」分頁。按「＋」可以逐部加入平面圖。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>店主原圖</h4><p>按「原圖」查閱店主提供嘅平面圖。</p>
+<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>修改設備尺寸</h4><p>選取設備，再按「修改尺寸」。每個方案獨立儲存。雙冰櫃方案保留全部爐具，上下兩排冰櫃各分三格，每格兩扇掩門。開門半徑按櫃長除以六估算。正面餘位逐扇門計：只計同嗰扇門長度段正對嘅阻擋，門闊／開門半徑按櫃長除以六，改櫃長會自動重算；未計把手同操作人員身體。撳「通道」可睇中央冰櫃四邊、開門後餘位同操作面淨距，紅／橙／黃／綠只係初步規劃門檻，唔係法定認證。上層設備須核對承重、隔熱及散熱。</p><h4>雙冰櫃＋餃子機</h4><p>兩部中央冰櫃預設 850 × 600 mm（可逐部改尺寸），放在「設備清單」嘅「待擺」分頁。按「＋」可以逐部加入平面圖；只放一部亦可，另一部留待擺。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>店主原圖</h4><p>按「原圖」查閱店主提供嘅平面圖。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存嘅擺位會保留，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
 function exportMenu(){
@@ -1331,7 +1478,7 @@ function handle(a){
  case 'reset':confirmation('重設方案','回到這個方案的起始擺位及設備尺寸。可用復原返回目前狀態。','reallyreset');break
  case 'reallyreset':{const prevSizes=plan.sizes;plan.sizes=plan.startSizes;eq=catalog(plan);let before=pos,old=plan.gaps,oldDrain=drain.slice();pos=copy(plan.start);plan.gaps=plan.startGaps.slice();drain=plan.startDrain.slice();drainSelected=false;sel=-1;tab='all';modal.close();commit(before,old,oldDrain,prevSizes);break}
  case 'equipment':side('all');$('side').classList.add('open');$('shade').hidden=false;break
- case 'issues':if(Object.keys(problems).length||Object.keys(cautions).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。若屬雙冰櫃＋餃子機方案，亦已按 600 mm 活動包絡試算主廚房設備操作面可達性（假設去水槽有可步行蓋板及櫃門關閉）。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>中央電器供電、設備承托、散熱、實際通道及去水位置要現場確認。試算並非 WR1 或牌照驗證。</p>'+button('pending','box','查看待擺設備','soft'));break
+ case 'issues':if(Object.keys(problems).length||Object.keys(cautions).length)side('bad');else pop('平面檢查','<p>舖內設備未見平面重疊。若屬餃子機方案（包括副本同匯入），亦已按 600 mm 活動包絡試算主廚房設備操作面可達性（假設去水槽有可步行蓋板及櫃門關閉）。舖外暫放 '+totals(pos).yard+' 組，另有 '+totals(pos).off+' 組待擺。</p><p>中央電器供電、設備承托、散熱、實際通道及去水位置要現場確認。試算並非 WR1 或牌照驗證。</p>'+button('pending','box','查看待擺設備','soft'));break
  case 'pending':modal.close();side('off');break
  case 'hide':hideSide();break
  case 'help':showHelp();break
@@ -1354,6 +1501,7 @@ function handle(a){
  case 'off':if(pos[sel]){change(sel,null);tell('已移回待擺清單，可按復原放回。')}break
  case 'clearance':editGaps(true);break
  case 'clearances':editGaps();break
+ case 'passages':passages=!passages;render();if(passages)showPassages();break
  case 'adjust':adjustment();break
  case 'adjust-drain':adjustDrain();break
  case 'in':zoomBy(1.3);break
