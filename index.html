@@ -140,7 +140,9 @@ function catalog(t){
    const name=e.i===12?'平台冰櫃（趟門）':'爐下冰櫃（趟門）';
    return {...item,name,short:name,k:'freezer',sliding:true}
   }
-  return t.machine&&e.i===13?{...item,name:'爐下冰櫃',short:'爐下冰櫃',k:'freezer'}:item
+  if(t.machine&&e.i===12)return {...item,bays:3};
+  if(t.machine&&e.i===13)return {...item,bays:3,name:'爐下冰櫃',short:'爐下冰櫃',k:'freezer'};
+  return item;
  })
 }
 function using(t,fn){const old=eq;eq=catalog(t);try{return fn()}finally{eq=old}}
@@ -458,10 +460,19 @@ function save(){plan.pos=pos;plan.drain=drain.slice();let ok=true;try{localStora
 $('saved').innerHTML=icon(ok?'cloud':'warn')+(ok?'已儲存於本機':'請匯出備份')}
 function commit(before,previousGaps=plan.gaps,previousDrain=drain,previousSizes=plan.sizes){if(!same(previousSizes,plan.sizes)||!same(before,pos)||!same(previousGaps,plan.gaps)||!same(previousDrain,drain)){undo.push({sizes:previousSizes,pos:before,gaps:previousGaps.slice(),drain:previousDrain.slice()});if(undo.length>100)undo.shift();redo=[];save()}render()}
 function mapPoint(i,p,u,v){let [x,y,r]=p,{w,h}=eq[i];return [[x+u,y+v],[x+h-v,y+u],[x+w-u,y+h-v],[x+v,y+w-u]][r]}
+function doorCount(e){
+ return e.bays?2*e.bays:({tall:2,freezer:3,cold:2,display:1,proof:1})[e.k]||0;
+}
+function doorSpec(e){
+ return e.bays?e.bays+' 格對開 · 每格約 '+fmtDrain(e.w/e.bays)+' mm · 每扇約 '+fmtDrain(e.w/doorCount(e))+' mm':'';
+}
 function swings(i,p){
  if(eq[i].sliding)return [];
- let {w,h,k}=eq[i];let count=({tall:2,freezer:3,cold:2,display:1,proof:1})[k]||0
- return Array.from({length:count},(_,j)=>{let r=w/count,sign=(count>1&&j===count-1)?-1:1,c=(sign==1?j:j+1)*r
+ const {w,h,bays}=eq[i],count=doorCount(eq[i]);
+ return Array.from({length:count},(_,j)=>{
+ const r=w/count;
+ const rightHinge=bays?j%2===1:count>1&&j===count-1;
+ const sign=rightHinge?-1:1,c=(rightHinge?j+1:j)*r;
  let [x,y]=mapPoint(i,p,c,h),[a,b]=mapPoint(i,p,c+sign*r,h+r)
  return [x,y,Math.sign(a-x),Math.sign(b-y),r,c,sign]})
 }
@@ -581,7 +592,7 @@ function circle(x,y,r,f,c='none',sw=0){return `<circle cx="${x}" cy="${y}" r="${
 function tx(x,y,s,sz=100,col='#34515b',weight=550,extra=''){return `<text x="${x}" y="${y}" font-size="${sz}" font-weight="${weight}" fill="${col}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(s)}</text>`}
 function equip(e,tiny=false){
  const base=stock[e.i];
- return '<g transform="scale('+(e.w/base.w)+' '+(e.h/base.h)+')">'+equipmentDrawing({...base,k:e.k},tiny)+'</g>'
+ return '<g transform="scale('+(e.w/base.w)+' '+(e.h/base.h)+')">'+equipmentDrawing({...base,k:e.k,bays:e.bays},tiny)+'</g>'
 }
 function equipmentDrawing(e,tiny=false){
  let {w,h,k,c}=e,[,bg,st,ink,tint]=cats[c],u=w/2,v=h/2,rad=Math.min(w,h)*.33;
@@ -592,8 +603,16 @@ function equipmentDrawing(e,tiny=false){
  else if(k==='serve')g+=n(5,j=>rr(33+j*w/5,28,w/5-66,430,45,tint)+cr(w/10+j*w/5,243,24,bg))+l(38,502,w-38,502)+n(25,j=>l(66+j*67,558,66+j*67,632))
  else if(k==='table')g+=rr(34,34,w-68,h-68,11)+[65,w-65].map(x=>cr(x,65,14)+cr(x,h-65,14)).join('')
  else if(['tall','cold','freezer','display','proof'].includes(k)){
- let a=k==='freezer'?3:k==='tall'||k==='cold'?2:1;
- g+=rr(32,32,w-64,h-121,8,tint)+n(a,j=>rr(w/a*j+32,h-67,w/a-64,37,7)+l(w/a*(j+.5)-69,h-47,w/a*(j+.5)+69,h-47))+(a>1?n(a-1,j=>l(w/a*(j+1),37,w/a*(j+1),h-90)):'')
+ const a=e.bays||doorCount(e);
+ if(e.bays){
+  const leaf=w/doorCount(e);
+  g+=rr(32,32,w-64,h-121,8,tint);
+  g+=n(a,j=>{
+   const start=j*2*leaf,mid=start+leaf;
+   return (j?l(start,20,start,h-12):'')+path('M'+mid+' 36V'+(h-78),st,s*.7,'stroke-dasharray="18 14"')+
+    n(2,k=>rr(start+k*leaf+8,h-67,leaf-16,46,6)+l(mid+(k?1:-1)*24,h-44,mid+(k?1:-1)*68,h-44));
+  });
+ }else g+=rr(32,32,w-64,h-121,8,tint)+n(a,j=>rr(w/a*j+32,h-67,w/a-64,37,7)+l(w/a*(j+.5)-69,h-47,w/a*(j+.5)+69,h-47))+(a>1?n(a-1,j=>l(w/a*(j+1),37,w/a*(j+1),h-90)):'')
  if(k==='proof'||k==='display')g+=l(95,146,155,86)+l(95,224,233,86)
  else g+=n(a,j=>{let X=w/a*(j+.5);return [0,60,120].map(o=>`<g transform="rotate(${o} ${X} 153)">`+l(X,87,X,219)+path(`M${X-23} 99l23 24 23 -24 M${X-23} 207l23 -24 23 24`,st,s)+'</g>').join('')})
  }else if(k==='mix'||k==='press'){
@@ -879,7 +898,7 @@ function panel(){
  html+=' <div class="gtitle">'+badge(c)+name+' <em>'+arr.length+'</em></div>'
  for(let e of arr){
  let i=e.i,src=pos[i],present=!!src;
- html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+' · '+e.ud.map(fmt).join(' × ')+' mm</small>':''}<small>${sourceEquipSize(e)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${!present&&!plan.reference?button('position-'+i,'','位置 mm','soft'):''}${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
+ html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+' · '+e.ud.map(fmt).join(' × ')+' mm</small>':''}<small>${sourceEquipSize(e)} mm${e.bays?'<br>'+doorSpec(e):''}${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${!present&&!plan.reference?button('position-'+i,'','位置 mm','soft'):''}${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
  }
  })
  $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見衝突或提醒':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
@@ -889,6 +908,16 @@ function status(){
  $('issues').innerHTML=icon(n||m?'warn':'check')+(n?n+' 組衝突'+(m?' · '+m+' 組提醒':''):m?m+' 組黃色提醒':reviewing?'平面及通行試算通過':'設備未見重疊');
  $('issues').className=n?'danger':m?'caution':'';
  $('issues').title='查看紅色衝突及黃色提醒；試擺不代表可施工。';
+}
+function doorClearance(i){
+ const e=eq[i],p=pos[i],wallsAtItem=wallGuides(i,p);
+ if(!wallsAtItem)return '';
+ const side=['下','左','上','右'][p[2]];
+ const adjacent=equipmentGaps(i,pos)[side];
+ const gap=Math.min(wallsAtItem[side].gap,adjacent?.gap??Infinity);
+ const remaining=gap-e.w/doorCount(e);
+ const estimate=remaining<0?'門深超出淨距約 '+fmtDrain(-remaining):'開門後約餘 '+fmtDrain(remaining);
+ return '正面最窄 '+fmtDrain(gap)+' mm · '+estimate+' mm（按整排估算）';
 }
 function selection(){
  if(drainSelected){
@@ -900,7 +929,7 @@ function selection(){
  let yes=sel>=0&&pos[sel];$('sel').hidden=!yes;$('hint').hidden=!!yes;
  if(!yes)return;
  let e=eq[sel],p=pos[sel],[w,h]=dims(sel,p[2]),parked=out(sel,p)
- $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°</small></div>`+
+ $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°${e.bays?'<br>'+doorSpec(e):''}${e.bays&&!parked?'<br>'+doorClearance(sel):''}</small></div>`+
  (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('resizeitem','','修改尺寸','soft')+button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','','位置 mm','soft','輸入位置及淨距（mm）')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')+(cautions[sel]?'<div id="cautionreason">'+cautions[sel].join('、')+'</div>':'')
 }
 function paint(){
@@ -1230,7 +1259,7 @@ function showDimensionList(){
 }
 function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>拖動時，四邊標尺顯示設備外邊至牆身內邊嘅最短直線距離（mm）。間牆門洞按間牆線計，左邊按原舖面或凹位計，距退入線另列。紫色標示上下左右各自正對嘅最近設備淨距，斜角唔計。同一組隨行嘅承托設備及上層器具除外。選取去水槽可查看相同標尺，點空白處收起。<br>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，選取後按「位置 mm」輸入座標、離牆距離或設備淨距。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>尺寸清單</h4><p>「尺寸」顯示固定外牆、去水槽及選取設備嘅標尺；設備清單旁「尺寸清單」載有原圖全部 23 個平面標尺及設備原尺寸。原設備排位間距只在原圖清單，唔會當成移位後嘅尺寸。* 代表原圖與試擺底圖對應尺寸有差異待覆尺。</p><h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
-<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>修改設備尺寸</h4><p>選取設備，再按「修改尺寸」。每個方案獨立儲存。雙冰櫃方案保留全部爐具，爐下冰櫃按可用牆長估算，請核對現場尺寸。上層設備須核對承重、隔熱及散熱。</p><h4>雙冰櫃＋餃子機</h4><p>兩部中央冰櫃各 850 × 600 mm，預設放在「設備清單」嘅「待擺」分頁。按「＋」可以逐部加入平面圖。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>店主原圖</h4><p>按「原圖」查閱店主提供嘅平面圖。</p>
+<h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>修改設備尺寸</h4><p>選取設備，再按「修改尺寸」。每個方案獨立儲存。雙冰櫃方案保留全部爐具，上下兩排冰櫃各分三格，每格兩扇掩門。開門半徑按櫃長除以六估算。正面餘位按整排最窄淨距減一扇門闊計，未計把手、操作人員及對面開門。上層設備須核對承重、隔熱及散熱。</p><h4>雙冰櫃＋餃子機</h4><p>兩部中央冰櫃各 850 × 600 mm，預設放在「設備清單」嘅「待擺」分頁。按「＋」可以逐部加入平面圖。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>店主原圖</h4><p>按「原圖」查閱店主提供嘅平面圖。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存嘅擺位會保留，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
 <h4>儲存及交收</h4><p>更改會儲存在這部裝置的瀏覽器。可複製方案作比較，或匯出配置檔給另一部裝置匯入。沒有多人即時同步。</p>`)}
 function exportMenu(){
@@ -1252,7 +1281,7 @@ function overview(){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-65
 function doPrint(){
  let unplaced=excluded()
  $('print').innerHTML='<h2>景隆街 5 號地下 3A 舖　 /　'+esc(plan.name)+'</h2>'+overview()+'<p>'+summary()+'　單位 mm · 門位及門闊為估算，牆厚暫按 75 mm。離牆預留屬試擺值，須按型號核實。</p><p>'+esc(drainOffsetText())+' 施工前須覆尺。</p><p>未入舖　'+(unplaced.join('、')||'無')+'</p><div class="sheet"><h2>設備清單　/　'+esc(plan.name)+'</h2><p>尺寸以毫米計。X、Y 由原圖左上角量至設備左上角，向右及向下為正。上層配件隨主設備移動。</p><table><thead><tr><th>名稱</th><th>原尺寸（闊 × 深 × 高）</th><th>離牆預留</th><th>X</th><th>Y</th><th>方向</th><th>擺位提示</th></tr></thead><tbody>'+eq.map((e,i)=>{
- const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.upper?'<br>'+e.upper:'')+'</td><td>'+sourceEquipSize(e)+(e.upper?'<br>'+e.ud.map(fmt).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':[...(problems[i]||[]),...(cautions[i]||[])].join('、')||'已放')+'</td></tr>'
+ const p=out(i,pos[i])?null:pos[i];return '<tr><td>'+e.name+(e.bays?'<br>'+doorSpec(e):'')+(e.upper?'<br>'+e.upper:'')+'</td><td>'+sourceEquipSize(e)+(e.upper?'<br>'+e.ud.map(fmt).join(' × '):'')+'</td><td>'+plan.gaps[i]+'</td><td>'+(p?p[0]:'—')+'</td><td>'+(p?p[1]:'—')+'</td><td>'+(p?p[2]*90+'°':'—')+'</td><td>'+(out(i,pos[i])?'舖外暫放':!p?'待擺':[...(problems[i]||[]),...(cautions[i]||[])].join('、')||'已放')+'</td></tr>'
  }).join('')+'</tbody></table></div><div class="sheet"><h2>原圖標尺清單</h2><p>'+esc(sourceDimensionNote)+'</p>'+sourceDimSections()+'<p>單位 mm；設備尺寸已列於前頁，單缸炸爐 800/50 為原圖寫法。</p></div>'
  modal.close();window.print()
 }
