@@ -43,6 +43,13 @@ body:not(.focus) .work:has(#sel:not([hidden])) .zooms{top:42px}
 #moveinfo .nearby{background:#6b35ad;color:white;border-radius:4px;padding:1px 6px;margin:2px auto;width:fit-content}
 #moveinfo strong{display:block;font-weight:650}
 @media(max-width:480px){#canvas.moving #moveinfo{font-size:12px;line-height:17px;padding:5px 7px}}
+#distances .fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#distances label span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#075e68}
+#distances label:nth-child(n+5) span{color:#6b35ad}
+#distances input{padding:8px 4px}
+#distances input:disabled{background:#eef2f3}
+#adj .actions,#drainform .actions{position:sticky;bottom:0;background:white;padding:8px 0}
+@media(max-width:400px){#distances .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <div id="app">
 <header><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#076a5d"/><g stroke="white" stroke-width="2.1" stroke-linejoin="round" fill="none"><path d="M8 29V9H29V29H22M8 19H17V9M17 19V29H13M29 22H24V16H29"/></g><circle cx="8" cy="29" r="2.3" fill="#a6efc7"/></svg>廚房試擺室</div><div class="sep"></div><div class="address">景隆街 5 號 · 地下 3A 舖</div><div class="fill"></div><div id="saved"></div><button data-act="equipment" class="ghost mobile" data-ic="box">設備</button><button class="pri" data-act="export" data-ic="share">匯出<span class="desktop">方案</span></button></header>
@@ -707,7 +714,7 @@ function originalArchitectureArt(){
 }
 // Measure across the entire equipment edge, including steps in the wall profile.
 function wallGuides(i,p){
- const bounds=box(i,p),[x,y,w,h]=bounds;
+ const bounds=i===-1?p:box(i,p),[x,y,w,h]=bounds;
  const right=x+w,bottom=y+h,cx=x+w/2,cy=y+h/2;
  if(x<0||y<0||right>W||bottom>H)return null;
  const guides={
@@ -716,6 +723,7 @@ function wallGuides(i,p){
   左:{x,y:cy,dx:-1,dy:0,gap:x},
   右:{x:right,y:cy,dx:1,dy:0,gap:W-right}
  };
+ if(i===-1)guides.左.gap=x-setback[2];
  for(const wall of [...blocks,frontNotch]){
   if(overlaps(bounds,wall))return null;
   const [a,b,u,v]=wall;
@@ -734,67 +742,55 @@ function wallGuides(i,p){
  }
  return guides;
 }
-// Use facing edges where projections overlap, and the two corners for diagonal gaps.
-function closestAxis(a,b,c,d){
- if(b<=c)return [b,c];
- if(d<=a)return [a,d];
- const middle=(Math.max(a,c)+Math.min(b,d))/2;
- return [middle,middle];
-}
-function equipmentGaps(i,ps){
- const [x,y,w,h]=box(i,ps[i]),links=stackLinks(ps);
+// A target must face part of the moving edge. Corner contact alone does not count.
+function equipmentGaps(i,ps,channel=drain){
+ const [x,y,w,h]=i===-1?channel:box(i,ps[i]),links=stackLinks(ps);
  const sides={上:null,下:null,左:null,右:null};
- let nearest=null;
+ function record(side,j,gap,x,y){
+  if(!sides[side]||gap<sides[side].gap)sides[side]={j,gap,x,y};
+ }
  ps.forEach((p,j)=>{
   if(!p||i===j||out(j,p)||links[j]===i||links[i]===j)return;
-  const bounds=box(j,p),[a,b,u,v]=bounds;
-  // The partition is a room boundary, including its doorway datum.
+  const [a,b,u,v]=box(j,p);
   if((x<walls[0][0])!==(a<walls[0][0]))return;
-  const [x1,x2]=closestAxis(x,x+w,a,a+u),[y1,y2]=closestAxis(y,y+h,b,b+v);
-  const gap=Math.hypot(x2-x1,y2-y1);
-  const candidate={j,gap,bounds,x1,y1,x2,y2};
-  if(!nearest||gap<nearest.gap)nearest=candidate;
-  let side;
-  if(x<a+u&&a<x+w){
-   if(b+v<=y)side='上';
-   if(y+h<=b)side='下';
+  const left=Math.max(x,a),right=Math.min(x+w,a+u);
+  const top=Math.max(y,b),bottom=Math.min(y+h,b+v);
+  if(left<right){
+   const mid=(left+right)/2;
+   if(b+v<=y)record('上',j,y-b-v,mid,y);
+   if(y+h<=b)record('下',j,b-y-h,mid,y+h);
   }
-  if(y<b+v&&b<y+h){
-   if(a+u<=x)side='左';
-   if(x+w<=a)side='右';
+  if(top<bottom){
+   const mid=(top+bottom)/2;
+   if(a+u<=x)record('左',j,x-a-u,x,mid);
+   if(x+w<=a)record('右',j,a-x-w,x+w,mid);
   }
-  if(side&&(!sides[side]||gap<sides[side].gap))sides[side]=candidate;
  });
- return {nearest,sides};
+ return sides;
 }
-function nearestArt(nearest){
- if(!nearest)return '';
- const {bounds:[x,y,w,h],x1,y1,x2,y2,gap}=nearest;
- const color='#6b35ad',fs=clamp(12/viewport.k,55,160);
- const label=fmtDrain(gap)+' mm',width=fs*(label.length*.62+.7);
- const cx=x+w/2,cy=y+h/2;
- return '<g id="nearest-equipment" pointer-events="none">'+
-  rec(x,y,w,h,'#7536bf14',color,fs*.16,12,'stroke-dasharray="40 18"')+
-  line(x1,y1,x2,y2,'white',fs*.26)+line(x1,y1,x2,y2,color,fs*.12)+
-  circle(x1,y1,fs*.18,color)+circle(x2,y2,fs*.18,color)+
-  rec(cx-width/2,cy-fs*.72,width,fs*1.44,color,'white',fs*.06,fs*.25)+
-  tx(cx,cy,label,fs,'white',650)+'</g>';
-}
-function wallGuideArt(guides){
+function wallGuideArt(guides,equipment){
  const color='#075e68',fs=clamp(12/viewport.k,55,160);
- let art='';
+ let art='',labels='';
  for(const [side,{x,y,dx,dy,gap}] of Object.entries(guides)){
-  const label=side+' '+fmt(gap),width=fs*(1.9+fmt(gap).length*.63);
+  const item=equipment[side],purple='#6b35ad';
+  const label=side+' '+fmtDrain(gap);
+  const width=fs*(1.9+Math.max(fmtDrain(gap).length,item?fmtDrain(item.gap).length:0)*.63);
   const endX=x+dx*gap,endY=y+dy*gap;
-  const distance=clamp(gap/2,dx?width/2+fs*.25:fs,fs*4);
+  const distance=clamp(gap/2,dx?width/2+fs*.25:item?fs*1.6:fs,fs*4);
   const mx=x+dx*distance,my=y+dy*distance;
   art+=line(x,y,endX,endY,'white',fs*.23)+line(x,y,endX,endY,color,fs*.1);
   for(const [a,b] of [[x,y],[endX,endY]]){
    art+=line(a-dy*fs*.3,b-dx*fs*.3,a+dy*fs*.3,b+dx*fs*.3,color,fs*.12);
   }
-  art+=rec(mx-width/2,my-fs*.72,width,fs*1.44,color,'white',fs*.06,fs*.25)+tx(mx,my,label,fs,'white',650);
+  const shift=item?fs*.78*(dy||1):0;
+  labels+=rec(mx-width/2,my+shift-fs*.72,width,fs*1.44,color,'white',fs*.06,fs*.25)+tx(mx,my+shift,label,fs,'white',650);
+  if(item){
+   const ex=item.x+dx*item.gap,ey=item.y+dy*item.gap;
+   art+=line(item.x,item.y,ex,ey,purple,fs*.14)+circle(item.x,item.y,fs*.17,purple)+circle(ex,ey,fs*.17,purple);
+   labels+=rec(mx-width/2,my-shift-fs*.72,width,fs*1.44,purple,'white',fs*.06,fs*.25)+tx(mx,my-shift,side+' '+fmtDrain(item.gap),fs,'white',650);
+  }
  }
- return '<g id="wall-guides" pointer-events="none">'+art+'</g>';
+ return '<g id="wall-guides" pointer-events="none">'+art+labels+'</g>';
 }
 function selectedDeviceDimensions(i,ps){
  if(i<0||!ps[i])return '';
@@ -816,6 +812,15 @@ function fixedArt(dim=dimensions){
  }
  return g
 }
+function measurementArt(active,ps,dm,edit){
+ if(!edit)return dm?drainDimensionArt():'';
+ if(drainSelected){
+  const guides=wallGuides(-1,drain);
+  return guides?wallGuideArt(guides,equipmentGaps(-1,ps)):'';
+ }
+ if(drag?.guides)return wallGuideArt(drag.guides,drag.equipment);
+ return dm?selectedDeviceDimensions(active,ps):'';
+}
 function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
  let s=planArt(dm),objs='',links=stackLinks(ps),yellow=cautionReview(ps);
  const ids=ps.flatMap((p,i)=>p?[i]:[]);
@@ -825,7 +830,7 @@ function svgContent(active=sel,ps=pos,bad=problems,dm=dimensions,edit=true){
  ordered.forEach(i=>{let p=ps[i];objs+=device(i,p,i===active,!!bad[i],!!yellow[i],links[i]);
   if(edit&&out(i,p)){let [x,y,w,h]=box(i,p);objs+=rec(x-26,y-26,w+52,h+52,'none',teal,10,20,'stroke-dasharray="30 24" pointer-events="none"')}
  });
- return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm,edit)} ${edit&&drag?.guides?nearestArt(drag.equipment.nearest)+wallGuideArt(drag.guides):dm?drainDimensionArt()+(edit?selectedDeviceDimensions(active,ps):''):''}</g>`
+ return `<g font-family="Arial,'PingFang HK','Microsoft JhengHei',sans-serif" stroke-linejoin="round"> ${s}${objs}${fixedArt(dm)}${rampArt(dm)}${drainArt(dm&&(!edit||drainSelected),edit)} ${measurementArt(active,ps,dm,edit)}</g>`
 }
 function badge(i){return `<i class="sq" style="color:${cats[i][2]};background:${cats[i][4]}"></i>`}
 $('legend').innerHTML=cats.map(([name],i)=>'<span>'+badge(i)+name.slice(0,2)+'</span>').join('')+'<span class="unit">單位 mm</span>'
@@ -874,7 +879,7 @@ function panel(){
  html+=' <div class="gtitle">'+badge(c)+name+' <em>'+arr.length+'</em></div>'
  for(let e of arr){
  let i=e.i,src=pos[i],present=!!src;
- html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+' · '+e.ud.map(fmt).join(' × ')+' mm</small>':''}<small>${sourceEquipSize(e)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
+ html+=`<div class="item ${sel===i?'current':''} ${problems[i]?'bad':cautions[i]?'caution':''}" data-row="${i}"><button class="pick" data-act="pick-${i}" aria-label="${e.name}"><span class="pic" style="background:${bg}"><svg viewBox="-18 -18 ${e.w+36} ${e.h+36}">${equip(e,true)}</svg></span><span class="meta"><strong>${e.name}${out(i,src)?'<em class="yardtag">舖外</em>':''}${links[i]!==undefined?'<em class="stacktag">上層</em>':''}</strong>${e.upper?'<small>連'+e.upper+' · '+e.ud.map(fmt).join(' × ')+' mm</small>':''}<small>${sourceEquipSize(e)} mm${plan.gaps[i]?' · 預留 '+plan.gaps[i]:''}</small>${problems[i]?'<span class="err">'+problems[i].join('、')+'</span>':''}${cautions[i]?'<span class="cautiontext">'+cautions[i].join('、')+'</span>':''}</span></button>${!present&&!plan.reference?button('position-'+i,'','位置 mm','soft'):''}${button('pick-'+i,present?'locate':'plus','',present?'icoBtn':'icoBtn soft',present?'在圖中定位':'放入圖中')}</div>`
  }
  })
  $('list').innerHTML=html||'<div class="empty">'+(tab==='bad'?'暫時未見衝突或提醒':tab==='yard'?'拖設備出舖外，或者點選設備再按「暫放」。':'所有設備都已放入圖中')+'</div>'
@@ -896,7 +901,7 @@ function selection(){
  if(!yes)return;
  let e=eq[sel],p=pos[sel],[w,h]=dims(sel,p[2]),parked=out(sel,p)
  $('sel').innerHTML=`<div class="selname"><strong>${parked?'舖外 · ':''}${e.name}</strong><small>${w} × ${h} mm · ${p[2]*90}°</small></div>`+
- (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('resizeitem','','修改尺寸','soft')+button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','move','<span class="txt">微調</span>','','微調位置及資料')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')+(cautions[sel]?'<div id="cautionreason">'+cautions[sel].join('、')+'</div>':'')
+ (plan.reference?button('create','copy','新增試擺方案','pri')+button('deselect','x','','','取消選取'):button('resizeitem','','修改尺寸','soft')+button('stage',parked?'plus':'box',parked?'入舖':'暫放','soft',parked?'放回舖內':'移到舖外暫放')+button('clearance','gap','<span class="txt">離牆'+(plan.gaps[sel]?' '+plan.gaps[sel]:'')+'</span>',plan.gaps[sel]?'soft':'','調整離牆預留')+button('rot','rotate','<span class="txt">旋轉</span>','soft','旋轉 90 度')+button('adjust','','位置 mm','soft','輸入位置及淨距（mm）')+button('off','remove','','warn','移到待擺清單')+button('deselect','x','','','取消選取'))+(problems[sel]?'<div id="reason">'+problems[sel].join('、')+'</div>':'')+(cautions[sel]?'<div id="cautionreason">'+cautions[sel].join('、')+'</div>':'')
 }
 function paint(){
  problems=check();cautions=cautionReview(pos);
@@ -998,6 +1003,15 @@ function dragTarget(i,x,y,r,px,py,snap){
  }
  return {p,why:''}
 }
+function showEquipmentGaps(t,sides){
+  const distances=Object.entries(sides).filter(([,item])=>item).map(([side,item])=>side+' '+eq[item.j].short+' '+fmtDrain(item.gap));
+  if(distances.length){
+   const nearby=document.createElement('strong');
+   nearby.className='nearby';
+   nearby.textContent=distances.join(' · ')+' mm';
+   t.prepend(nearby);
+  }
+}
 function endDrag(cancel=false){
  let d=drag;drag=null;$('moveinfo').hidden=true;$('canvas').classList.remove('moving')
  if(!d||d.readOnly)return
@@ -1033,8 +1047,8 @@ svg.addEventListener('pointermove',e=>{
  if(!drag.moved)$('toast').hidden=true;drag.moved=true
  if(drag.channel){
  let [x,y]=drag.beforeDrain;drain=drainPosition(Math.round((x+dx/k)/step)*step,Math.round((y+dy/k)/step)*step,!e.altKey);
- paint();selection();let t=$('moveinfo'),d=drainOffsets(),conflict=pos.some((p,i)=>p&&!out(i,p)&&overlaps(box(i,p),drain));
- t.classList.remove('blocked','caution');t.classList.toggle('warning',conflict);t.textContent='去水槽 '+drainInches(drain[3])+'″ · 左 '+fmtDrain(d.left)+' / 右 '+fmtDrain(d.right)+' / 上 '+fmtDrain(d.top)+' / 下 '+fmtDrain(d.bottom)+(conflict?' · 遮住設備，請核對':'');t.hidden=false;return
+ $('canvas').classList.add('moving');paint();selection();let t=$('moveinfo'),d=drainOffsets(),conflict=pos.some((p,i)=>p&&!out(i,p)&&overlaps(box(i,p),drain));
+ t.classList.remove('blocked','caution');t.classList.toggle('warning',conflict);t.textContent='去水槽 '+drainInches(drain[3])+'″ · 左 '+fmtDrain(d.left)+' / 右 '+fmtDrain(d.right)+' / 上 '+fmtDrain(d.top)+' / 下 '+fmtDrain(d.bottom)+(conflict?' · 遮住設備，請核對':'');showEquipmentGaps(t,equipmentGaps(-1,pos));t.hidden=false;return
  }
  if(i<0){pan={x:oldpan.x-dx/k,y:oldpan.y-dy/k};setView();return}
  let [x,y,r]=before[i],pointer=loc(e.clientX,e.clientY)
@@ -1048,19 +1062,7 @@ svg.addEventListener('pointermove',e=>{
  if(drag.guides){
   const readout=document.createElement('strong');
   readout.textContent='離牆 '+Object.entries(drag.guides).map(([side,g])=>side+' '+fmt(g.gap)).join(' · ')+' mm';
-  const {nearest,sides}=drag.equipment;
-  if(nearest){
-   const nearby=document.createElement('strong');
-   nearby.className='nearby';
-   nearby.textContent='最近 '+eq[nearest.j].short+' '+fmtDrain(nearest.gap)+' mm';
-   const distances=Object.entries(sides).filter(([,item])=>item).map(([side,item])=>side+' '+eq[item.j].short+' '+fmt(item.gap));
-   if(distances.length){
-    const row=document.createElement('div');
-    row.textContent=distances.join(' · ')+' mm';
-    t.prepend(row);
-   }
-   t.prepend(nearby);
-  }
+  showEquipmentGaps(t,drag.equipment);
   t.prepend(readout);
   const left=pos[i][0];
   if(left>=setback[2]&&left<walls[0][0])t.append(' · 距退入線 '+fmt(left-setback[2])+' mm');
@@ -1108,30 +1110,109 @@ function editGaps(single=false){
  }
 }
 
+// Keep the selected reference fixed while the user types a multi-digit distance.
+function distanceEditor(i,xField,yField,refresh){
+ const host=$('distances');
+ const channel=i===-1;
+ let active=null;
+ host.onfocusin=event=>{
+  const field=event.target;
+  if(!field.dataset.side)return;
+  const side=field.dataset.side;
+  const axis='左右'.includes(side)?xField:yField;
+  const sign='左上'.includes(side)?1:-1;
+  active={field,axis,sign,origin:Number(axis.value)-sign*Number(field.value)};
+ };
+ host.oninput=event=>{
+  event.stopPropagation();
+  if(!active)return;
+  const {field,axis,sign,origin}=active;
+  axis.value=field.value===''?'':roundMM(origin+sign*Number(field.value));
+  refresh();
+ };
+ host.onfocusout=()=>{active=null};
+ return (point,ps)=>{
+  const guides=wallGuides(i,point);
+  const sides=guides?equipmentGaps(i,ps,point):{};
+  let mismatch=false;
+  for(const field of host.querySelectorAll('input')){
+   const {side,kind}=field.dataset;
+   const target=kind==='wall'?guides?.[side]:sides[side];
+   const title=kind==='wall'?(channel&&side==='左'?'退入線':'牆'):target?eq[target.j].short:'—';
+   if(field===active?.field){
+    mismatch=!target||String(target.j)!==field.dataset.ref||roundMM(target.gap)!==Number(field.value);
+    continue;
+   }
+   field.previousElementSibling.textContent=side+' · '+title;
+   field.dataset.ref=String(target?.j);
+   field.disabled=!target;
+   field.value=target?roundMM(target.gap):'';
+  }
+  return mismatch;
+ };
+}
+function distanceFields(channel=false){
+ const fields=['wall','device'].map(kind=>['左','右','上','下'].map(side=>
+  '<label><span></span><input type="number" min="0" required data-side="'+side+'" data-kind="'+kind+'" step="'+(channel?'0.1':'1')+'" inputmode="'+(channel?'decimal':'numeric')+'"></label>'
+ ).join('')).join('');
+ return '<div id="distances"><h4>離牆及相鄰設備淨距（mm）</h4><div class="fields">'+fields+'</div></div>';
+}
 function adjustDrain(){
  if(plan.reference)return;
  const d=drainOffsets();
- pop('去水槽尺寸及定位','<p>長度 2,500 mm，闊度可選 6 吋或 8 吋。以退入後舖面線及廚房內牆面量度。</p><form id="drainform"><label>渠闊 <select id="drainwidth" style="width:100%"><option value="6" '+(drainInches(drain[3])===6?'selected':'')+'>6 吋（152.4 mm）</option><option value="8" '+(drainInches(drain[3])===8?'selected':'')+'>8 吋（203.2 mm）</option></select></label><div class="fields"><label>左（mm）<input id="drainleft" type="number" inputmode="decimal" min="0" max="1680" step="0.1" required value="'+roundMM(d.left)+'"></label><label>上（mm）<input id="draintop" type="number" inputmode="decimal" min="0" max="'+roundMM(H-drain[3])+'" step="0.1" required value="'+roundMM(d.top)+'"></label></div><p id="drainpreview"></p><div class="actions"><button type="button" data-act="close">取消</button><button type="submit" class="pri">套用尺寸及位置</button></div></form>');
+ pop('去水槽尺寸及定位','<p>長度 2,500 mm，闊度可選 6 吋或 8 吋。以退入後舖面線及廚房內牆面量度。</p><form id="drainform"><label>渠闊 <select id="drainwidth" style="width:100%"><option value="6" '+(drainInches(drain[3])===6?'selected':'')+'>6 吋（152.4 mm）</option><option value="8" '+(drainInches(drain[3])===8?'selected':'')+'>8 吋（203.2 mm）</option></select></label><div class="fields"><label>左（mm）<input id="drainleft" type="number" inputmode="decimal" min="0" max="1680" step="0.1" required value="'+roundMM(d.left)+'"></label><label>上（mm）<input id="draintop" type="number" inputmode="decimal" min="0" max="'+roundMM(H-drain[3])+'" step="0.1" required value="'+roundMM(d.top)+'"></label></div>'+distanceFields(true)+'<p id="drainpreview"></p><div class="actions"><button type="button" data-act="close">取消</button><button type="submit" class="pri">套用尺寸及位置</button></div></form>');
  const update=e=>{let h=drainWidths[$('drainwidth').value],topField=$('draintop'),maxTop=roundMM(H-h);topField.max=maxTop;
  if(e?.target.id==='drainwidth'&&Number(topField.value)>maxTop)topField.value=maxTop;
  let left=+$('drainleft').value,top=+topField.value;
- $('drainpreview').textContent='右 '+fmtDrain(1680-left)+' mm　下 '+fmtDrain(H-h-top)+' mm'};
+ const point=[1200+left,top,2500,h];
+ const mismatch=updateDistances(point,pos);
+ $('drainform').querySelector('[type=submit]').disabled=mismatch;
+ $('drainpreview').textContent=mismatch?'淨距超出可用範圍或相鄰設備已改變，請重新輸入。':'右 '+fmtDrain(1680-left)+' mm　下 '+fmtDrain(H-h-top)+' mm';
+ };
+ const updateDistances=distanceEditor(-1,$('drainleft'),$('draintop'),update);
  $('drainform').oninput=update;update();
- $('drainform').onsubmit=e=>{e.preventDefault();let before=drain.slice();drain=drainPosition(1200+Number($('drainleft').value),Number($('draintop').value),false,drainWidths[$('drainwidth').value]);modal.close();commit(copy(pos),plan.gaps,before)};
+ $('drainform').onsubmit=e=>{e.preventDefault();if($('drainform').querySelector('[type=submit]').disabled)return;let before=drain.slice();drain=drainPosition(1200+Number($('drainleft').value),Number($('draintop').value),false,drainWidths[$('drainwidth').value]);modal.close();commit(copy(pos),plan.gaps,before)};
 }
-function adjustment(){
+function adjustment(i=sel){
  if(plan.reference)return
- if(out(sel,pos[sel])){
-  pop(eq[sel].name,'<p>設備暫放舖外，未計入舖內配置。可以直接拖返入舖，或者按「入舖」自動搵空位。</p><div class="actions">'+button('close','','返回')+button('bring','plus','入舖','pri')+'</div>');return
+ const e=eq[i],placed=pos[i]&&!out(i,pos[i]);
+ const [x,y,r]=placed?pos[i]:[1200,0,pos[i]?.[2]??(i===20?2:0)];
+ let draft=[x,y,r];
+ pop('位置 mm · '+e.name,'<p>原尺寸　'+[e.w,e.h,e.height].filter(Boolean).map(fmt).join(' × ')+' mm'+(e.upper?'<br>'+e.upper+'　'+e.ud.map(fmt).join(' × ')+' mm<br>上層配件跟主設備一同移動。':'')+'</p><form id="adj"><div class="fields"><label>X 向右（mm）<input id="xm" inputmode="numeric" type="number" min="0" required step="1" value="'+x+'"></label><label>Y 向下（mm）<input id="ym" inputmode="numeric" type="number" required min="0" step="1" value="'+y+'"></label></div><p>由原舖面線及上方牆面量至設備左上角。直牆廚房面 X = 5,380 mm。<br>目前試擺離牆預留 '+plan.gaps[i]+' mm。</p>'+distanceFields()+'<div class="row"><label>方向 <select id="ang">'+[0,1,2,3].map(i=>'<option value="'+i+'" '+(r===i?'selected':'')+'>'+i*90+'°</option>').join('')+'</select></label><span class="fill"></span><select aria-label="微調幅度" id="inc">'+[1,5,10,25,50,100].map(i=>'<option '+(i===step?'selected':'')+' value="'+i+'">'+i+' mm</option>').join('')+'</select></div><div class="keygrid">'+['上','左','下','右'].map((t,i)=>'<button type="button" data-shift="'+i+'">'+t+'</button>').join('')+'</div><p id="inspect"></p><div class="actions"><button type="button" data-act="close">取消</button><button type="submit" class="pri">套用位置</button></div></form>')
+ const submit=$('adj').querySelector('button[type=submit]');
+ function sync(){
+  const a=Number($('xm').value),b=Number($('ym').value),angle=Number($('ang').value);
+  const [w,h]=dims(i,angle);
+  $('xm').max=W-w;
+  $('ym').max=H-h;
+  draft=[a,b,angle];
+  const preview=layoutWithMove(pos,i,draft);
+  const mismatch=updateDistances(draft,preview);
+  const blocked=out(i,draft)||!ready(i,draft,preview,plan.gaps);
+  const issue=check(preview)[i],caution=cautionReview(preview)[i];
+  submit.disabled=blocked||mismatch;
+  const info=$('inspect');
+  if(blocked)info.textContent=noDrop(i,draft)+'或離牆預留限制，請調整位置。';
+  else if(mismatch)info.textContent='相鄰設備或牆邊已改變，請重新輸入淨距。';
+  else info.textContent=issue||caution?(issue||caution).join('、')+' · 仍可套用':'目前位置未見平面重疊';
+  info.style.color=blocked||mismatch||issue?'#ac3826':caution?'#90620d':'#076859';
  }
-
- let e=eq[sel],[x,y,r]=pos[sel],draft=[x,y,r]
- pop(e.name,'<p>原尺寸　'+[e.w,e.h,e.height].filter(Boolean).map(fmt).join(' × ')+' mm'+(e.upper?'<br>'+e.upper+'　'+e.ud.map(fmt).join(' × ')+' mm<br>上層配件跟主設備一同移動。':'')+'</p><form id="adj"><div class="fields"><label>X 向右（mm）<input id="xm" inputmode="numeric" type="number" min="0" required step="1" value="'+x+'"></label><label>Y 向下（mm）<input id="ym" inputmode="numeric" type="number" required min="0" step="1" value="'+y+'"></label></div><p>由原舖面線及上方牆面量至設備左上角。直牆廚房面 X = 5,380 mm。<br>目前試擺離牆預留 '+plan.gaps[sel]+' mm。</p><div class="row"><label>方向 <select id="ang">'+[0,1,2,3].map(i=>'<option value="'+i+'" '+(r===i?'selected':'')+'>'+i*90+'°</option>').join('')+'</select></label><span class="fill"></span><select aria-label="微調幅度" id="inc">'+[1,5,10,25,50,100].map(i=>'<option '+(i===step?'selected':'')+' value="'+i+'">'+i+' mm</option>').join('')+'</select></div><div class="keygrid">'+['上','左','下','右'].map((t,i)=>'<button type="button" data-shift="'+i+'">'+t+'</button>').join('')+'</div><p id="inspect"></p><div class="actions"><button type="button" data-act="close">取消</button><button type="submit" class="pri">套用位置</button></div></form>')
- const sync=()=>{let a=Number($('xm').value),b=Number($('ym').value),t=+$('ang').value;let [w,h]=dims(sel,t);$('xm').max=W-w;$('ym').max=H-h;draft=limit(sel,a,b,t);let cp=layoutWithMove(pos,sel,draft);let issue=check(cp)[sel],caution=cautionReview(cp)[sel];$('adj').querySelector('button[type=submit]').disabled=!ready(sel,draft,cp,plan.gaps);$('inspect').textContent=((draft[0]!==a||draft[1]!==b)?'自動回彈至 X '+draft[0]+'、Y '+draft[1]+' mm。':'')+(issue?issue.join('、')+' · 仍可套用':caution?caution.join('、')+' · 仍可套用':'目前位置未見平面重疊');$('inspect').style.color=issue?'#ac3826':caution?'#90620d':'#076859'}
- $('adj').oninput=sync;sync()
- $('adj').querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>{let [dx,dy]=[[0,-1],[-1,0],[0,1],[1,0]][+b.dataset.shift],inc=+$('inc').value
- let [a,c]=limit(sel,draft[0]+dx*inc,draft[1]+dy*inc,draft[2]);$('xm').value=a;$('ym').value=c;sync()})
- $('adj').onsubmit=e=>{e.preventDefault();sync();modal.close();change(sel,draft)}
+ const updateDistances=distanceEditor(i,$('xm'),$('ym'),sync);
+ $('adj').oninput=sync;
+ sync();
+ $('adj').querySelectorAll('[data-shift]').forEach(button=>button.onclick=()=>{
+  const [dx,dy]=[[0,-1],[-1,0],[0,1],[1,0]][+button.dataset.shift],inc=Number($('inc').value);
+  $('xm').value=draft[0]+dx*inc;
+  $('ym').value=draft[1]+dy*inc;
+  sync();
+ });
+ $('adj').onsubmit=event=>{
+  event.preventDefault();
+  if(submit.disabled)return;
+  modal.close();
+  change(i,draft);
+  reveal(i);
+ };
 }
 function sourceDimTable(rows,heading="原圖 mm"){
  return '<table class="dim-table"><thead><tr><th>標尺位置</th><th>'+esc(heading)+'</th></tr></thead><tbody>'+rows.map(([n,v])=>'<tr><td>'+esc(n)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table>';
@@ -1147,7 +1228,7 @@ function showDimensionList(){
  let equipment=originalEq.map(e=>'<tr><td>'+esc(e.name)+(e.upper?'<div class="dim-sub">連 '+esc(e.upper)+'</div>':'')+'</td><td>'+esc(sourceEquipSize(e))+(e.upper?'<div class="dim-sub">'+e.ud.map(fmt).join(' × ')+'</div>':'')+'</td></tr>').join('');
  pop('原圖尺寸清單','<p>單位：mm。原圖 23 個平面標尺全部照錄；尺寸按所對應位置分類。設備尺寸為原方向的闊 × 深 × 高（原圖無高度則只列闊 × 深）。</p><p class="dim-note">'+esc(sourceDimensionNote)+'</p>'+sourceDimSections()+'<h4>現有試擺底圖／去水槽尺寸</h4><p>依最新要求及目前配置，並非原圖標註。</p>'+currentDimSections()+'<h4>原圖設備尺寸</h4><table class="dim-table"><thead><tr><th>設備</th><th>闊 × 深 × 高（mm）</th></tr></thead><tbody>'+equipment+'</tbody></table><p>單缸炸爐 800/50 為原圖原寫法，未自行解讀。</p><div class="actions">'+button('original','file','查看原圖','soft')+button('close','','關閉','pri')+'</div>',true);
 }
-function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>拖動時，四邊標尺顯示設備外邊至牆身內邊嘅最短直線距離（mm）。間牆門洞按間牆線計，左邊按原舖面或凹位計，距退入線另列。紫框標示最近設備，按外框最短距離計，斜角亦計算在內。下方另列各方向正對嘅最近設備淨距，同一組隨行嘅承托設備及上層器具除外。<br>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，點一下可旋轉、輸入座標或放回待擺清單。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
+function showHelp(){pop('試擺說明',`<h4>移動與定位</h4><p>拖動時，四邊標尺顯示設備外邊至牆身內邊嘅最短直線距離（mm）。間牆門洞按間牆線計，左邊按原舖面或凹位計，距退入線另列。紫色標示上下左右各自正對嘅最近設備淨距，斜角唔計。同一組隨行嘅承托設備及上層器具除外。選取去水槽可查看相同標尺，點空白處收起。<br>舖外空白位置都可以暫放設備，亦可以點「暫放」。拖返入舖或按「入舖」自動搵空位。舖外設備會隨方案儲存，列印及圖片只畫舖內設備。<br>用手指或滑鼠拖動設備，選取後按「位置 mm」輸入座標、離牆距離或設備淨距。拖空白處移動畫面，雙指或滾輪縮放。移動、旋轉、暫放及復原設備均保留原有縮放同視角；要重新看全圖可按「顯示全圖」。鍵盤方向鍵微調，R 旋轉，⌘ / Ctrl + Z 復原。</p>
 <h4>尺寸清單</h4><p>「尺寸」顯示固定外牆、去水槽及選取設備嘅標尺；設備清單旁「尺寸清單」載有原圖全部 23 個平面標尺及設備原尺寸。原設備排位間距只在原圖清單，唔會當成移位後嘅尺寸。* 代表原圖與試擺底圖對應尺寸有差異待覆尺。</p><h4>固定底圖</h4><p>舖面向內退 1,200 mm，此區容許試擺但以黃色標示，須核對管理處及出入要求；後門位於廚房右上角斜坡。按手繪圖由轉角位起直牆，廚房側距原舖面 5,380 mm。間牆暫按 75 mm 厚。門洞按相片估算，由上方牆面向下約 1,320 mm 開始，闊約 600 mm，向右開。兩扇門嘅開合範圍非常接近，要實地覆尺確認會唔會相撞。洗手間及門位保持不變。後門固定斜坡：闊 1,100 mm、由上牆向內 1,040 mm，禁止放設備；斜度和高低方向未提供。去水槽長度 2,500 mm，闊度預設 6 吋（152.4 mm），可改為 8 吋（203.2 mm）。點選渠身後按「渠尺寸 / 位置」即可調整，四邊尺寸即時更新；不同方案各自儲存渠闊及渠位。${drainOffsetText()} 呢啲係現有圖則嘅估算定位，施工前須覆尺。售飯枱玻璃罩跟保溫枱移動，上架跟雙星盆枱移動。</p>
 <h4>離牆與吸附</h4><p>預設全部設備離牆 0 mm，設備外邊直接吸附牆面。需要留空位時可按「離牆」逐件調整。綠色虛線表示手動設定嘅預留範圍。實際要求須查閱型號說明書及覆核現場。</p><h4>修改設備尺寸</h4><p>選取設備，再按「修改尺寸」。每個方案獨立儲存。雙冰櫃方案保留全部爐具，爐下冰櫃按可用牆長估算，請核對現場尺寸。上層設備須核對承重、隔熱及散熱。</p><h4>雙冰櫃＋餃子機</h4><p>兩部中央冰櫃各 850 × 600 mm，預設放在「設備清單」嘅「待擺」分頁。按「＋」可以逐部加入平面圖。</p><p>通行試算以 600 mm 活動包絡、設備圖示操作方向及去水槽有可步行蓋板為假設；退入區設備以黃色提醒獨立處理，未視為已驗證操作位；不代表符合任何法定通道、電力或安裝標準，亦未模擬櫃門打開後仍有人通過。洗滌區、門及實際操作空間仍須核實。</p><h4>店主原圖</h4><p>按「原圖」查閱店主提供嘅平面圖。</p>
 <h4>黃色提醒及疊放</h4><p>工作枱、冷藏平台雪櫃及平台冷凍雪櫃可作試擺承托面。將其他可放設備嘅整個外框放入枱面範圍，系統會自動識別為上層設備、標黃並免除同承托設備之間嘅重疊提示；移動或旋轉承托設備時，上層器具會跟隨。高身雪櫃不作承托面。兩件上層設備重疊、伸出承托面或阻礙其他設備仍會標紅。此為平面疊放試算，實際重量、承托、操作高度、固定、散熱及熱源隔離須按型號確認，尤其雪櫃頂不應直接放發熱設備，除非製造商確認適合。</p><h4>紅色提示</h4><p>設備互相重疊或擋住櫃門時會標紅，但仍可放置及儲存。拖到固定禁放範圍（門口及預留通道、間牆、洗手間、斜坡、目前去水槽等）放手會回到原位。移動去水槽如遮住設備會標紅，仍可放置，須覆核去水走向及施工可行性。已儲存嘅擺位會保留，舊有衝突以紅色提示，含原有設備佔用斜坡；移走後不可重新放入。未檢查實際操作空間、全程通道闊度、設備之間的散熱距離、供電或法規。須到場覆尺。</p>
@@ -1204,6 +1285,7 @@ function handle(a){
  if(plan.reference&&['rename','del','reallydel','reset','reallyreset','bring','stage','rot','off','clearance','clearances','adjust','adjust-drain'].includes(a)){tell('原圖已鎖定，請先新增試擺方案。');return}
  if(a.startsWith('tab-'))return side(a.slice(4))
  if(a.startsWith('plan-'))return switchPlan(+a.slice(5))
+ if(a.startsWith('position-')){hideSide();adjustment(Number(a.slice(9)));return}
  if(a.startsWith('pick-')){
  let i=+a.slice(5);hideSide();if(!pos[i]){add(i);return}else choose(i);
  if(zoom>1.05||svg.clientWidth<600){if(zoom<1.65)zoom=1.65;centerSelected()}else reveal(i)
